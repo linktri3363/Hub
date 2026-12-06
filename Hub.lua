@@ -23,8 +23,9 @@ _addon.commands = {'hub'}
 local config = require('config')
 local ui = require('linkui')
 
+local ws = windower.get_windower_settings and windower.get_windower_settings() or {}
 local defaults = {
-	button = {x = 100, y = 1080},
+	button = {x = 110, y = math.max(100, (ws.ui_y_res or 1080) - 340)},   -- bottom-left, above the compass
 	pos = {x = 300, y = 200},
 	locked = false,
 	show_button = true,
