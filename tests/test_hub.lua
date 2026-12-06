@@ -90,14 +90,14 @@ events.mouse(10, ox + 50, oy + 100, -1)
 check(Hub.win:get('row1').label._text ~= first, 'wheel scrolls')
 -- drag the button
 events.mouse(1, bx, by); events.mouse(0, bx + 40, by - 30); events.mouse(2, bx + 40, by - 30)
-check(Hub.settings.button.x == 140 and Hub.is_open(), 'dragging the button moves it without toggling')
+check(Hub.settings.button.x == bx - 10 + 40 and Hub.is_open(), 'dragging the button moves it without toggling')
 -- lock: click still toggles
 events['addon command']('lock')
 local nb = Hub.button:get('b'); local cx, cy = Hub.button:center('b')
 events.mouse(0, cx, cy); events.mouse(1, cx, cy); events.mouse(2, cx, cy)
 check(not Hub.is_open(), 'locked button still opens/closes on click')
 events.mouse(1, cx, cy); events.mouse(0, cx + 50, cy + 50); events.mouse(2, cx + 50, cy + 50)
-check(Hub.settings.button.x == 140, 'locked button does not move')
+check(Hub.settings.button.x == bx - 10 + 40, 'locked button does not move')
 -- check command, no reply
 events['addon command']('check'); run_scheduled(); run_scheduled()
 check(chat[#chat]:find('Could not read'), 'check reports when the list could not be read')
