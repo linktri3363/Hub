@@ -11,13 +11,20 @@ Commands (//hub):
   //hub button       show or hide the button
   //hub reset        put the button and window back to their starting spots
   //hub check        re-read what's loaded, and say whether it could read and hide the list
+  //hub save         save what's loaded now as your startup list (scripts/init.txt)
+  //hub restore      put back init.txt as it was before the last save (swaps with init.txt.bak)
+
+Startup list: the "A" box on each row adds or removes that addon's "lua load" line in
+Windower/scripts/init.txt. "Startup order" shows those lines in order with up/down arrows.
+Only "lua load" lines are touched; every other line stays as it is. Each save first copies
+the old file to init.txt.bak, and the very first save also keeps init.txt.hub-original.
 
 By Linktri @ Asura. MIT License.
 ]]
 
 _addon.name = 'Hub'
 _addon.author = 'Linktri'
-_addon.version = '0.1.0'
+_addon.version = '0.2.0'
 _addon.commands = {'hub'}
 
 local config = require('config')
@@ -128,6 +135,199 @@ windower.register_event('incoming text', function(original)
 end)
 
 --------------------------------------------------------------------------------------------------
+-- Startup list: the "lua load" lines in Windower/scripts/init.txt
+--------------------------------------------------------------------------------------------------
+local INIT = windower.windower_path .. 'scripts/init.txt'
+local init = {lines = {}, eol = '\r\n', trail = true, entries = {}}
+
+local function trim(s) return (s:gsub('^%s+', ''):gsub('%s+$', '')) end
+local function split_segs(line)
+	local segs = {}
+	for seg in (line .. ';'):gmatch('(.-);') do segs[#segs + 1] = seg end
+	return segs
+end
+-- "lua load x" / "lua l x" (any capitals, comment after it is fine) -> "x" in lower case
+local function load_target(seg)
+	local s = trim((seg:gsub('^\239\187\191', ''):gsub('//.*$', ''))):lower()
+	local verb, name = s:match('^lua%s+(%a+)%s+(%S+)$')
+	if verb == 'load' or verb == 'l' then return name end
+end
+
+-- init.entries: active "lua load" commands, in file order
+-- init.off:     whole lines that are a commented-out "lua load" ("// lua load PartyBuffs")
+-- init.waits:   "wait N" lines, shown as dividers in the startup order view
+local function reparse()
+	init.entries, init.off, init.waits = {}, {}, {}
+	for i, line in ipairs(init.lines) do
+		local off = line:match('^%s*//%s*(lua%s.*)$')
+		if off then
+			local name = load_target(off)
+			if name and not init.off[name] then init.off[name] = i end
+		else
+			for j, seg in ipairs(split_segs(line)) do
+				local name = load_target(seg)
+				if name then init.entries[#init.entries + 1] = {line = i, seg = j, name = name} end
+				local w = trim(seg:gsub('//.*$', '')):lower():match('^wait%s+([%d%.]+)$')
+				if w then init.waits[#init.waits + 1] = {line = i, secs = w} end
+			end
+		end
+	end
+end
+
+local function read_file(path)
+	local f = io.open(path, 'rb')
+	if not f then return nil end
+	local c = f:read('*a')
+	f:close()
+	return c
+end
+local function write_file(path, content)
+	local f = io.open(path, 'wb')
+	if not f then return false end
+	f:write(content)
+	f:close()
+	return true
+end
+
+local function read_init()
+	local c = read_file(INIT) or ''
+	init.eol = (c:find('\r\n', 1, true) or c == '') and '\r\n' or '\n'
+	init.trail = c == '' or c:sub(-1) == '\n'
+	local body = c:gsub('\r\n', '\n')
+	if body:sub(-1) == '\n' then body = body:sub(1, -2) end
+	init.lines = {}
+	if body ~= '' or c ~= '' then
+		for l in (body .. '\n'):gmatch('(.-)\n') do init.lines[#init.lines + 1] = l end
+	end
+	if #init.lines == 1 and init.lines[1] == '' then init.lines = {} end
+	reparse()
+end
+
+local function write_init()
+	local prev = read_file(INIT)
+	if prev then
+		write_file(INIT .. '.bak', prev)
+		if not read_file(INIT .. '.hub-original') then write_file(INIT .. '.hub-original', prev) end
+	end
+	local content = table.concat(init.lines, init.eol)
+	if #init.lines > 0 and init.trail then content = content .. init.eol end
+	if not write_file(INIT, content) then msg('Could not write scripts/init.txt.'); return false end
+	reparse()
+	return true
+end
+
+local function matches(e, a) return e.name == a.folder:lower() or e.name == a.lname end
+local function startup_entry(a)
+	for k, e in ipairs(init.entries) do if matches(e, a) then return e, k end end
+end
+local function is_startup(a) return startup_entry(a) ~= nil end
+
+-- Turn entries off. A line that holds only that command is commented out ("// lua load x"), so it
+-- keeps its spot and turning it back on puts it right there again. A command sharing a line with
+-- others (a;b) is taken out of the line. Last first, so earlier line numbers stay right.
+local function remove_entries(list)
+	table.sort(list, function(x, y) return x.line > y.line or (x.line == y.line and x.seg > y.seg) end)
+	for _, e in ipairs(list) do
+		local segs = split_segs(init.lines[e.line])
+		local others = false
+		for j, sg in ipairs(segs) do if j ~= e.seg and trim(sg) ~= '' then others = true end end
+		if others then
+			table.remove(segs, e.seg)
+			init.lines[e.line] = table.concat(segs, ';')
+		else
+			init.lines[e.line] = init.lines[e.line]:gsub('^(%s*)', '%1// ', 1)
+		end
+	end
+	reparse()
+end
+
+-- Turn an addon on: take the // off its commented line if it has one, otherwise add a new line
+-- right after the last "lua load" line, so it loads last.
+local function add_entry(a)
+	local i = init.off[a.folder:lower()] or init.off[a.lname]
+	if i then
+		init.lines[i] = init.lines[i]:gsub('^(%s*)//%s*', '%1', 1)
+	else
+		local last = init.entries[#init.entries]
+		table.insert(init.lines, last and last.line + 1 or #init.lines + 1, 'lua load ' .. a.folder)
+	end
+	reparse()
+end
+
+local function set_startup(a, on)
+	read_init()
+	if on then
+		if is_startup(a) then return end
+		add_entry(a)
+	else
+		if is_self(a) then msg('The Hub keeps its own startup line so the button always comes back.'); return end
+		local list = {}
+		for _, e in ipairs(init.entries) do if matches(e, a) then list[#list + 1] = e end end
+		if #list == 0 then return end
+		remove_entries(list)
+	end
+	if write_init() then msg(a.name .. (on and ' will load at startup.' or ' will no longer load at startup.')) end
+end
+
+local function seg_get(e) return split_segs(init.lines[e.line])[e.seg] end
+local function seg_set(e, text)
+	local segs = split_segs(init.lines[e.line])
+	segs[e.seg] = text
+	init.lines[e.line] = table.concat(segs, ';')
+end
+
+local function move_startup(a, dir)
+	read_init()
+	local e, k = startup_entry(a)
+	local other = e and init.entries[k + dir]
+	if not other then return end
+	local t1, t2 = seg_get(e), seg_get(other)
+	if e.line == other.line then
+		local segs = split_segs(init.lines[e.line])
+		segs[e.seg], segs[other.seg] = t2, t1
+		init.lines[e.line] = table.concat(segs, ';')
+	else
+		seg_set(e, t2); seg_set(other, t1)
+	end
+	write_init()
+end
+
+local function save_loaded()
+	if not status_known then
+		msg('The Hub has not read what is loaded yet. Open it or use //hub check, then try again.')
+		return
+	end
+	read_init()
+	local by_key = {}
+	for _, a in ipairs(addons) do by_key[a.folder:lower()] = a; by_key[a.lname] = by_key[a.lname] or a end
+	local drop = {}
+	for _, e in ipairs(init.entries) do
+		local a = by_key[e.name]
+		if a and not is_loaded(a) and not is_self(a) then drop[#drop + 1] = e end
+	end
+	local removed = #drop
+	if removed > 0 then remove_entries(drop) end
+	local added = 0
+	for _, a in ipairs(addons) do
+		if (is_loaded(a) or is_self(a)) and not is_startup(a) then add_entry(a); added = added + 1 end
+	end
+	if added + removed == 0 then msg('Your startup list already matches what is loaded.'); return end
+	if write_init() then
+		msg(('Startup list saved: %d added, %d removed. Old file kept as scripts/init.txt.bak.'):format(added, removed))
+	end
+end
+
+local function restore_init()
+	local bak = read_file(INIT .. '.bak')
+	if not bak then msg('No scripts/init.txt.bak to restore yet.'); return end
+	local cur = read_file(INIT) or ''
+	if write_file(INIT, bak) and write_file(INIT .. '.bak', cur) then
+		read_init()
+		msg('init.txt put back as it was before the last save. Run //hub restore again to undo this.')
+	end
+end
+
+--------------------------------------------------------------------------------------------------
 -- Actions
 --------------------------------------------------------------------------------------------------
 local function act(a, verb)
@@ -147,16 +347,19 @@ local W = 330
 local BTN_W = 26                -- L / R / U buttons
 local VISIBLE = 18
 local Y_TOP = 26
-local Y_LIST = Y_TOP + ROW_H + GAP
+local Y_TOP2 = Y_TOP + ROW_H + GAP
+local Y_LIST = Y_TOP2 + ROW_H + GAP
 local LIST_H = VISIBLE * (ROW_H + 1)
 local Y_HELP = Y_LIST + LIST_H + GAP
-local HELP_H = 66
-local C = ui.palette({on = {255, 40, 92, 60}, pin = {255, 96, 78, 30}})
+local HELP_H = 92
+local C = ui.palette({on = {255, 40, 92, 60}, pin = {255, 96, 78, 30}, auto = {255, 40, 70, 110}})
 
 local pinned = ui.keyset_decode(settings.pinned)
 local hidden = ui.keyset_decode(settings.hidden)
 local rows = {}
 local open = false
+local order_view = false     -- true: show the startup list in init.txt order
+local confirm_save = false   -- first click on "Save loaded" asks for a second click
 
 local function window_h() return (settings.show_help and (Y_HELP + HELP_H) or Y_HELP) + PAD end
 
@@ -175,6 +378,22 @@ local scroller = ui.scroller{count = function() return #rows end, visible = VISI
 
 local function build_rows()
 	rows = {}
+	if order_view then
+		local by_key = {}
+		for _, a in ipairs(addons) do by_key[a.folder:lower()] = a; by_key[a.lname] = by_key[a.lname] or a end
+		local seen, w = {}, 1
+		for _, e in ipairs(init.entries) do
+			while init.waits[w] and init.waits[w].line < e.line do
+				rows[#rows + 1] = {divider = true, folder = '', lname = '', name = 'wait ' .. init.waits[w].secs .. ' (the ones below load later)'}
+				w = w + 1
+			end
+			if not seen[e.name] then
+				seen[e.name] = true
+				rows[#rows + 1] = by_key[e.name] or {folder = e.name, name = e.name .. ' (not found)', lname = e.name, missing = true}
+			end
+		end
+		return
+	end
 	local pins, rest = {}, {}
 	for _, a in ipairs(addons) do
 		local key = a.folder:lower()
@@ -208,7 +427,20 @@ local function build()
 		windower.send_command('gs reload'); msg('GearSwap job file reloaded.') end})
 	win:add('showhidden', PAD + 114, Y_TOP, 100, ROW_H, {on_click = function()
 		settings.show_hidden = not settings.show_hidden; save(); build_rows(); render() end})
-	win:add('refresh', W - PAD - 96, Y_TOP, 96, ROW_H, {text = 'Refresh', on_click = function() refresh_status(false) end})
+	win:add('refresh', W - PAD - 96, Y_TOP, 96, ROW_H, {text = 'Refresh', on_click = function()
+		scan(); read_init(); build_rows(); refresh_status(false) end})
+	win:add('savestart', PAD, Y_TOP2, 168, ROW_H, {on_click = function()
+		if not confirm_save then
+			confirm_save = true
+			render()
+			coroutine.schedule(function() confirm_save = false; render() end, 4)
+			return
+		end
+		confirm_save = false
+		save_loaded(); build_rows(); render()
+	end})
+	win:add('order', PAD + 172, Y_TOP2, W - 2 * PAD - 172, ROW_H, {on_click = function()
+		order_view = not order_view; read_init(); scroller:set(0); build_rows(); render() end})
 
 	local x_btn = W - PAD - 6 - 3 * (BTN_W + 2)
 	for i = 1, VISIBLE do
@@ -216,11 +448,21 @@ local function build()
 		win:add('pin' .. i, PAD, y, 18, ROW_H, {color = C.slot, text = '', text_dy = 2, data = i,
 			on_click = function(w) local a = rows[scroller:get() + w.data]; if a then toggle_key(pinned, 'pinned', a) end end,
 			on_right = function(w) local a = rows[scroller:get() + w.data]; if a then toggle_key(hidden, 'hidden', a) end end})
-		win:add('row' .. i, PAD + 20, y, x_btn - PAD - 22, ROW_H, {color = C.slot, text = '', text_dy = 2, data = i,
-			on_right = function(w) local a = rows[scroller:get() + w.data]; if a then toggle_key(hidden, 'hidden', a) end end})
+		win:add('row' .. i, PAD + 20, y, x_btn - PAD - 46, ROW_H, {color = C.slot, text = '', text_dy = 2, data = i,
+			on_right = function(w) local a = rows[scroller:get() + w.data]; if a and not order_view then toggle_key(hidden, 'hidden', a) end end})
+		win:add('auto' .. i, x_btn - 24, y, 20, ROW_H, {text = '', text_dy = 2, data = i, on_click = function(w)
+			local a = rows[scroller:get() + w.data]
+			if a and not a.divider then set_startup(a, not is_startup(a)); build_rows(); render() end end})
 		for k, verb in ipairs({'load', 'reload', 'unload'}) do
 			win:add(verb .. i, x_btn + (k - 1) * (BTN_W + 2), y, BTN_W, ROW_H, {text = verb:sub(1, 1):upper(), text_dy = 2,
-				data = i, on_click = function(w) local a = rows[scroller:get() + w.data]; if a then act(a, verb) end end})
+				data = i, on_click = function(w) local a = rows[scroller:get() + w.data]
+					if a and not a.missing and not a.divider then act(a, verb) end end})
+		end
+		for k, dir in ipairs({-1, 1}) do
+			win:add((dir < 0 and 'up' or 'down') .. i, x_btn + (k - 1) * (BTN_W + 2), y, BTN_W, ROW_H,
+				{text = dir < 0 and '^' or 'v', text_dy = 2, data = i, on_click = function(w)
+					local a = rows[scroller:get() + w.data]
+					if a and not a.divider then move_startup(a, dir); build_rows(); render() end end})
 		end
 	end
 	win:add('track', W - PAD - 4, Y_LIST, 4, LIST_H, {color = C.track, label = false})
@@ -228,8 +470,10 @@ local function build()
 	win:add('help', PAD, Y_HELP, W - 2 * PAD, HELP_H, {color = C.help, size = settings.font_size - 1,
 		visible = function() return settings.show_help end, text = ui.wrap(
 		ui.DIM .. 'L / R / U: load, reload, unload. ' .. ui.GREEN .. 'Green' .. ui.DIM ..
-		' names are loaded. Left box: click to pin to the top. Right-click a name to hide it ' ..
-		'(Show hidden brings them back). Drag the title bar to move.', ui.chars(W - 2 * PAD, settings.font_size - 1), 4)})
+		' names are loaded. Left box: click to pin to the top. Right-click a name to hide it. ' ..
+		ui.BLUE .. 'A' .. ui.DIM .. ': load at startup (init.txt). Save loaded makes your startup list match ' ..
+		'what is loaded now. Startup order: move lines up or down. Old file kept as init.txt.bak.',
+		ui.chars(W - 2 * PAD, settings.font_size - 1), 6)})
 end
 
 render = function()
@@ -239,19 +483,31 @@ render = function()
 		local a = rows[top + i]
 		local pin, row = win:get('pin' .. i), win:get('row' .. i)
 		local vis = a ~= nil
-		for _, id in ipairs({'pin', 'row', 'load', 'reload', 'unload'}) do win:get(id .. i).visible = vis end
-		if a then
+		for _, id in ipairs({'pin', 'row', 'auto', 'load', 'reload', 'unload', 'up', 'down'}) do win:get(id .. i).visible = vis end
+		if a and a.divider then
+			for _, id in ipairs({'pin', 'auto', 'load', 'reload', 'unload', 'up', 'down'}) do win:get(id .. i).visible = false end
+			row.label:text(ui.GOLD .. a.name)
+			win:set_color(row, C.slot)
+		elseif a then
 			local key = a.folder:lower()
-			local on = is_loaded(a)
-			pin.label:text(pinned[key] and (ui.GOLD .. '*') or (ui.DIM .. '.'))
-			win:set_color(pin, pinned[key] and C.pin or win:hover_color(pin, C.slot))
-			local name = (hidden[key] and ui.DIM .. '(hidden) ' or '') .. (on and ui.GREEN or (status_known and ui.DIM or ui.WHITE))
-				.. a.name
+			local on = not a.missing and is_loaded(a)
+			pin.label:text(order_view and '' or pinned[key] and (ui.GOLD .. '*') or (ui.DIM .. '.'))
+			win:set_color(pin, (not order_view and pinned[key]) and C.pin or win:hover_color(pin, C.slot))
+			local name = (hidden[key] and not order_view and ui.DIM .. '(hidden) ' or '')
+				.. (a.missing and ui.RED or on and ui.GREEN or (status_known and ui.DIM or ui.WHITE)) .. a.name
 			row.label:text(ui.short(name, 80))
 			win:set_color(row, on and C.on or C.slot)
-			win:get('load' .. i).visible = not on
-			win:get('unload' .. i).visible = on and not is_self(a)
-			for _, verb in ipairs({'load', 'reload', 'unload'}) do
+			local auto = win:get('auto' .. i)
+			local st = is_startup(a)
+			auto.label:text(st and (ui.WHITE .. 'A') or (ui.DIM .. 'a'))
+			win:set_color(auto, st and C.auto or win:hover_color(auto, C.button))
+			win:get('load' .. i).visible = not order_view and not on
+			win:get('reload' .. i).visible = not order_view
+			win:get('unload' .. i).visible = not order_view and on and not is_self(a)
+			local _, k = startup_entry(a)
+			win:get('up' .. i).visible = order_view and k ~= nil and k > 1
+			win:get('down' .. i).visible = order_view and k ~= nil and k < #init.entries
+			for _, verb in ipairs({'load', 'reload', 'unload', 'up', 'down'}) do
 				local b = win:get(verb .. i)
 				win:set_color(b, win:hover_color(b, C.button))
 			end
@@ -259,7 +515,11 @@ render = function()
 	end
 	local sh = win:get('showhidden')
 	sh.label:text(settings.show_hidden and 'Hide hidden' or 'Show hidden')
-	for _, id in ipairs({'gsjob', 'showhidden', 'refresh', 'helpbtn', 'close'}) do
+	sh.visible = not order_view
+	win:get('savestart').label:text(confirm_save and (ui.GOLD .. 'Click again to save') or 'Save loaded as startup')
+	win:get('order').label:text(order_view and 'All addons' or 'Startup order')
+	win:get('title').label:text(ui.GOLD .. 'Hub' .. ui.DIM .. (order_view and '  startup order (init.txt)' or '  your addons'))
+	for _, id in ipairs({'gsjob', 'showhidden', 'refresh', 'savestart', 'order', 'helpbtn', 'close'}) do
 		local w = win:get(id); win:set_color(w, win:hover_color(w, C.button))
 	end
 	local thumb = win:get('thumb')
@@ -282,6 +542,7 @@ end
 
 local function UI_open()
 	scan()
+	read_init()
 	build()
 	build_rows()
 	open = true
@@ -362,12 +623,18 @@ windower.register_event('addon command', function(cmd, ...)
 		msg('Button and window moved back to their starting spots.')
 	elseif cmd == 'check' then
 		refresh_status(true)
+	elseif cmd == 'save' then
+		scan(); save_loaded(); if open then build_rows(); render() end
+	elseif cmd == 'restore' then
+		restore_init(); if open then build_rows(); render() end
 	else
-		msg('//hub (open/close), //hub lock|unlock, //hub button, //hub reset, //hub check')
+		msg('//hub (open/close), //hub lock|unlock, //hub button, //hub reset, //hub check, //hub save, //hub restore')
 	end
 end)
 
 -- for tests
 Hub = {scan = scan, open = UI_open, close = UI_close, rows = function() return rows end, loaded = function() return loaded end,
 	win = win, button = button, build_button = build_button, settings = settings, refresh = refresh_status,
-	act = act, is_open = function() return open end}
+	act = act, is_open = function() return open end, init = init, read_init = read_init, set_startup = set_startup,
+	move_startup = move_startup, save_loaded = save_loaded, restore = restore_init, INIT = INIT,
+	order_view = function() return order_view end}

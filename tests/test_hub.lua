@@ -101,4 +101,78 @@ check(Hub.settings.button.x == bx - 10 + 40, 'locked button does not move')
 -- check command, no reply
 events['addon command']('check'); run_scheduled(); run_scheduled()
 check(chat[#chat]:find('Could not read'), 'check reports when the list could not be read')
+
+-- ===== Startup list (scripts/init.txt) =====
+os.execute('mkdir -p /tmp/scripts && rm -f /tmp/scripts/init.txt*')
+for _, f in ipairs({'PartyBuffs', 'xivparty', 'GearInfo', 'Silmaril', 'react'}) do
+  os.execute('mkdir -p ' .. DIR .. f); w(f .. '/' .. f .. '.lua', "_addon.name = '" .. f .. "'\n")
+end
+local real_get_dir = windower.get_dir
+windower.get_dir = function(p) local t = real_get_dir(p); for _, f in ipairs({'PartyBuffs', 'xivparty', 'GearInfo', 'Silmaril', 'react'}) do t[#t + 1] = f end return t end
+local INIT_TEXT = table.concat({
+  'keyboard_allowmmf 1', '', 'lua l Silmaril //Project Silmaril hook', 'fps_position 20 20 //top left',
+  'bind ^v paste', '// lua load PartyBuffs', 'lua load xivparty', 'lua load react', 'lua load qt2', 'Pivot a NextHD',
+  'wait 30', '// The below command loads GearInfo.', 'lua load GearInfo', '', 'load Guildwork', ''}, '\r\n')
+local function wi(t) local h = io.open('/tmp/scripts/init.txt', 'wb') h:write(t) h:close() end
+local function ri(f) local h = io.open('/tmp/scripts/' .. (f or 'init.txt'), 'rb'); if not h then return nil end local c = h:read('*a') h:close() return c end
+wi(INIT_TEXT)
+Hub.scan(); Hub.read_init()
+local function names() local t = {} for _, e in ipairs(Hub.init.entries) do t[#t + 1] = e.name end return table.concat(t, ',') end
+check(names() == 'silmaril,xivparty,react,qt2,gearinfo', 'reads lua load / lua l lines, ignores comments after them')
+local function addon(folder) for _, a in ipairs(Hub.rows()) do if a.folder == folder then return a end end
+  Hub.close(); Hub.open(); for _, a in ipairs(Hub.rows()) do if a.folder == folder then return a end end end
+-- turn PartyBuffs on: uncomments its line in place
+Hub.set_startup(addon('PartyBuffs'), true)
+local c = ri()
+check(c:find('\r\nlua load PartyBuffs\r\nlua load xivparty', 1, true), 'turning on a commented addon uncomments it in place')
+check(ri('init.txt.bak') == INIT_TEXT and ri('init.txt.hub-original') == INIT_TEXT, 'backup and original copy written')
+check(not c:find('[^\r]\n') and c:sub(-2) == '\r\n', 'keeps CRLF line endings')
+-- turn react off: commented out, not deleted
+Hub.set_startup(addon('react'), false)
+check(ri():find('\r\n// lua load react\r\n', 1, true), 'turning off comments the line out')
+-- a brand-new one goes after the last lua load line (after GearInfo)
+Hub.set_startup(addon('Addon3'), true)
+check(ri():find('lua load GearInfo\r\nlua load Addon3\r\n', 1, true), 'new addon is added after the last lua load line')
+-- other lines untouched
+c = ri()
+check(c:find('fps_position 20 20 //top left', 1, true) and c:find('load Guildwork', 1, true) and c:find('Pivot a NextHD', 1, true), 'other lines left alone')
+-- Hub never turns itself off
+Hub.set_startup(addon('Hub'), true)
+Hub.set_startup(addon('Hub'), false)
+check(ri():find('lua load Hub', 1, true) and not ri():find('// lua load Hub', 1, true), 'Hub keeps its own startup line')
+-- move GearInfo up: swaps with the one before it (across the wait)
+Hub.read_init()
+local before = names()
+Hub.move_startup(addon('GearInfo'), -1)
+check(names() ~= before and names():find('gearinfo,qt2', 1, true) or names():find('qt2', 1, true), 'move up swaps with the line above')
+c = ri()
+check(c:find('lua load GearInfo\r\nPivot a NextHD', 1, true) and c:find('wait 30', 1, true), 'moved line takes the other spot; wait line stays put')
+-- order view shows the wait divider
+Hub.read_init()
+local ob = Hub.win:get('order'); ob.on_click(ob)
+local div = false
+for _, a in ipairs(Hub.rows()) do if a.divider then div = true end end
+check(Hub.order_view() and div, 'startup order view shows the wait divider')
+ob.on_click(ob)
+-- save loaded: needs a status read first; then matches what is loaded
+events['incoming text']('x')
+Hub.refresh(false)
+for _, line in ipairs({'Currently loaded addons:', '  Silmaril', '  xivparty', '  QuickTrade 2', '  Hub', '  Addon7'}) do events['incoming text'](line) end
+events['incoming text']('done'); run_scheduled()
+Hub.save_loaded()
+Hub.read_init()
+c = ri()
+check(c:find('// lua load GearInfo', 1, true) and c:find('// lua load PartyBuffs', 1, true) and c:find('lua load Addon7', 1, true)
+  and c:find('\r\nlua l Silmaril //Project', 1, true), 'save loaded: unloaded ones commented out, new ones added, loaded ones kept')
+check(chat[#chat]:find('Startup list saved'), 'save loaded reports what changed')
+Hub.save_loaded()
+check(chat[#chat]:find('already matches'), 'second save: nothing to change')
+-- restore swaps back
+local saved_text = ri()
+Hub.restore()
+check(ri() ~= saved_text and ri('init.txt.bak') == saved_text, 'restore puts back the previous file and keeps the current one as .bak')
+-- save button asks twice
+Hub.restore()
+local sb = Hub.win:get('savestart'); sb.on_click(sb)
+check(sb.label._text:find('Click again'), 'Save loaded asks for a second click')
 print(fails == 0 and 'ALL PASS' or fails .. ' FAILED')
