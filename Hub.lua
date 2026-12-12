@@ -563,6 +563,7 @@ local function toggle() if open then UI_close() else UI_open() end end
 --------------------------------------------------------------------------------------------------
 local BW, BH = 40, 20
 local press_pos
+local button_hover = false   -- mouse over the button (see the mouse event)
 local button
 button = ui.window{
 	pos = function() return settings.button end,
@@ -571,7 +572,7 @@ button = ui.window{
 	title_h = BH,
 	render = function()
 		local b = button:get('b')
-		if b then button:set_color(b, button.hovered and C.hover or C.bar) end
+		if b then button:set_color(b, button_hover and C.hover or C.bar) end
 	end,
 	on_moved = function()
 		local p = settings.button
@@ -598,6 +599,16 @@ end
 windower.register_event('mouse', function(kind, x, y, delta, blocked)
 	if blocked then return end
 	if kind == 1 then press_pos = {x = settings.button.x, y = settings.button.y} end
+	-- Hover highlight. LinkUI only tracks hover over widgets with a click action, and the unlocked
+	-- button has none (dragging handles its click), so it never lit up. Check its area here instead.
+	if kind == 0 then
+		local over = button:is_open() and button:inside(x, y) or false
+		if over ~= button_hover then
+			button_hover = over
+			local b = button:get('b')
+			if b then button:set_color(b, over and C.hover or C.bar) end
+		end
+	end
 	if button:mouse(kind, x, y, delta) then return true end
 	return win:mouse(kind, x, y, delta)
 end)

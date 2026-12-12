@@ -31,6 +31,15 @@ local function check(c, m) if not c then fails = fails + 1 print('FAIL: ' .. m) 
 events['load']()
 local b = Hub.button:get('b')
 check(b.box._shown and b.label._text:find('Hub'), 'Hub button shows')
+-- hover lights the button up (unlocked: no click action on the widget, so LinkUI alone can't tell)
+do
+  local hx, hy = Hub.settings.button.x + 10, Hub.settings.button.y + 10
+  local function col() return b.box._color and b.box._color[1] end
+  events.mouse(0, hx, hy)
+  check(col() == 72, 'hovering the unlocked button lights it up')
+  events.mouse(0, 5, 5)
+  check(col() == 34, 'moving off the button turns the highlight off')
+end
 -- click (no movement) opens
 local bx, by = Hub.settings.button.x + 10, Hub.settings.button.y + 10
 events.mouse(1, bx, by); events.mouse(2, bx, by)
@@ -98,6 +107,13 @@ events.mouse(0, cx, cy); events.mouse(1, cx, cy); events.mouse(2, cx, cy)
 check(not Hub.is_open(), 'locked button still opens/closes on click')
 events.mouse(1, cx, cy); events.mouse(0, cx + 50, cy + 50); events.mouse(2, cx + 50, cy + 50)
 check(Hub.settings.button.x == bx - 10 + 40, 'locked button does not move')
+do
+  local lb = Hub.button:get('b'); local lx, ly = Hub.button:center('b')
+  events.mouse(0, 5, 5); events.mouse(0, lx, ly)
+  check(lb.box._color and lb.box._color[1] == 72, 'hovering the locked button lights it up too')
+  events.mouse(0, 5, 5)
+  check(lb.box._color and lb.box._color[1] == 34, 'and turns off again')
+end
 -- check command, no reply
 events['addon command']('check'); run_scheduled(); run_scheduled()
 check(chat[#chat]:find('Could not read'), 'check reports when the list could not be read')
