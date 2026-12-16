@@ -219,4 +219,21 @@ do
   check(not dock():find('\nHub '), 'unload: removed from the dock')
 end
 
+
+-- [Btn] in the window turns the One-Touch Button on/off
+do
+  if not Hub.is_open() then Hub.open() end
+  local ob, hb = Hub.win:get('otbtn'), Hub.win:get('helpbtn')
+  local tl = Hub.win:get('title')
+  check(ob and ob.x + ob.w <= hb.x, '[Btn] sits left of [?]')
+  local on0 = Hub.settings.show_button
+  check(ob.label._text:find(on0 and '255,215,120' or '150,158,172'), '[Btn] color matches the setting')
+  local cx, cy = Hub.win:center('otbtn')
+  events.mouse(0, cx, cy); events.mouse(1, cx, cy); events.mouse(2, cx, cy)
+  check(Hub.settings.show_button == not on0, '[Btn] click toggles the setting')
+  check(Hub.button:is_open() == Hub.settings.show_button, 'button follows it')
+  check(ob.label._text:find(Hub.settings.show_button and '255,215,120' or '150,158,172'), '[Btn] recolors')
+  events.mouse(1, cx, cy); events.mouse(2, cx, cy)
+  check(Hub.settings.show_button == on0 and Hub.button:is_open() == on0, 'second click toggles back')
+end
 print(fails == 0 and 'ALL PASS' or fails .. ' FAILED')

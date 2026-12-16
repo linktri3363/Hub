@@ -97,6 +97,7 @@ local function plain(text)
 end
 
 local render   -- forward
+local build_button   -- forward (the [Btn] toggle in the window calls it)
 
 local function refresh_status(verbose)
 	local r = {header_seen = false, got = {}, count = 0, verbose = verbose or (reading and reading.verbose)}
@@ -420,6 +421,9 @@ local function build()
 	built = true
 	win:add('bg', 0, 0, W, 10, {color = C.window, label = false})
 	win:add('title', 0, 0, W, ROW_H, {color = C.bar, text = ui.GOLD .. 'Hub' .. ui.DIM .. '  your addons'})
+	-- [Btn]: turns the Hub One-Touch Button on or off (same as //hub button)
+	win:add('otbtn', W - 2 * (ROW_H + GAP) - GAP - GAP - 30, 1, 30, ROW_H - 2, {text = 'Btn', center = true,
+		on_click = function() settings.show_button = not settings.show_button; save(); build_button(); render() end})
 	win:add('helpbtn', W - 2 * (ROW_H + GAP) - GAP, 1, ROW_H, ROW_H - 2, {text = '?', text_dy = 1,
 		on_click = function() settings.show_help = not settings.show_help; save(); render() end})
 	win:add('close', W - ROW_H - GAP, 1, ROW_H, ROW_H - 2, {text = 'X', text_dy = 1, on_click = function() UI_close() end})
@@ -519,9 +523,11 @@ render = function()
 	win:get('savestart').label:text(confirm_save and (ui.GOLD .. 'Click again to save') or 'Save loaded as startup')
 	win:get('order').label:text(order_view and 'All addons' or 'Startup order')
 	win:get('title').label:text(ui.GOLD .. 'Hub' .. ui.DIM .. (order_view and '  startup order (init.txt)' or '  your addons'))
-	for _, id in ipairs({'gsjob', 'showhidden', 'refresh', 'savestart', 'order', 'helpbtn', 'close'}) do
+	for _, id in ipairs({'gsjob', 'showhidden', 'refresh', 'savestart', 'order', 'helpbtn', 'close', 'otbtn'}) do
 		local w = win:get(id); win:set_color(w, win:hover_color(w, C.button))
 	end
+	-- [Btn]: gold when the One-Touch Button is on, dim when it's off
+	win:set_text('otbtn', (settings.show_button and ui.GOLD or ui.DIM) .. 'Btn')
 	local thumb = win:get('thumb')
 	thumb.visible = #rows > VISIBLE
 	if thumb.visible then
@@ -591,7 +597,7 @@ button = ui.window{
 	end,
 }
 
-local function build_button()
+function build_button()   -- assigns the forward-declared local
 	button:clear()
 	button:add('b', 0, 0, BW, BH, {color = C.bar, text = ui.GOLD .. 'Hub', center = true,
 		on_click = settings.locked and function() toggle() end or nil})

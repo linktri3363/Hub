@@ -54,7 +54,7 @@ an addon by typing, open the Hub (or click **Refresh**) and it catches up.
 |---|---|
 | `//hub` | Open or close the Hub |
 | `//hub lock` / `//hub unlock` | Stop the button from being dragged (a click still opens the Hub) |
-| `//hub button` | Show or hide the button (`//hub` still opens the window) |
+| `//hub button` | Show or hide the button (`//hub` still opens the window). **[Btn]** in the Hub window's title bar does the same |
 | `//hub reset` | Move the button and window back to where they started |
 | `//hub check` | Re-read what's loaded, and say whether the `lua list` reply could be read and hidden |
 | `//hub save` | Save what's loaded now as your startup list (same as the button, no second click) |
