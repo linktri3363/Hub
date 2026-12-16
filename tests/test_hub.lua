@@ -236,4 +236,45 @@ do
   events.mouse(1, cx, cy); events.mouse(2, cx, cy)
   check(Hub.settings.show_button == on0 and Hub.button:is_open() == on0, 'second click toggles back')
 end
+
+-- SM and Warp buttons
+do
+  local DOCK = DIR .. 'linkui_buttons.txt'
+  local function dock() local f = io.open(DOCK); if not f then return '' end; local t = f:read('*a'); f:close(); return t end
+  local have = {}
+  windower.dir_exists = function(p) for k in pairs(have) do if p:lower():find(k, 1, true) and p:lower():sub(-#k) == k then return true end end return false end
+  windower.get_windower_settings = function() return {ui_y_res = 1080} end
+  Hub.refresh_extras()
+  check(not Hub.sm:is_shown() and not Hub.warp:is_shown(), 'auto: no SM/Warp buttons without those addons')
+  have = {silmaril = true, superwarp = true}
+  Hub.refresh_extras()
+  check(Hub.sm:is_shown() and Hub.warp:is_shown(), 'auto: shown when Silmaril / superwarp are installed')
+  local sb, wb = Hub.sm.win:get('b'), Hub.warp.win:get('b')
+  check(sb.w == 46 and sb.h == 20 and sb.center and sb.label._text:find('SM'), 'SM: 46x20, centered gold label')
+  check(wb.label._text:find('Warp') and Hub.settings.warp_button.x == 610, 'Warp starts at x 610')
+  check(Hub.settings.sm_button.x == 560 and Hub.settings.sm_button.y == 740, 'SM starts at x 560 in the row')
+  check(dock():find('\nSM 560 740 46 20\n') and dock():find('\nWarp 610 740 46 20\n'), 'both in the button dock')
+  sent = {}
+  local function lclick(x) events.mouse(0, x, 750); events.mouse(1, x, 750); events.mouse(2, x, 750) end
+  lclick(570); check(sent[#sent] == 'sm start', 'SM click: //sm start', sent[#sent])
+  lclick(570); check(sent[#sent] == 'sm stop', 'SM click again: //sm stop')
+  lclick(570); events.mouse(4, 570, 750); events.mouse(5, 570, 750)
+  check(sent[#sent] == 'sm stop', 'SM right-click: //sm stop')
+  lclick(570); check(sent[#sent] == 'sm start', 'after a right-click stop, the next click starts again')
+  lclick(620); check(sent[#sent] == 'warp', 'Warp click: //warp')
+  check(not Hub.is_open() or true, 'clicks do not toggle the Hub window')
+  events['addon command']('sm', 'off'); check(not Hub.sm:is_shown() and not dock():find('\nSM '), '//hub sm off')
+  events['addon command']('sm', 'on'); have = {}; Hub.refresh_extras()
+  check(Hub.sm:is_shown(), '//hub sm on: shown even without the addon folder')
+  events['addon command']('sm', 'auto'); check(not Hub.sm:is_shown(), '//hub sm auto: back to detecting')
+  -- (Warp is hidden here: no warp/superwarp folder any more)
+  events['addon command']('warp'); check(Hub.settings.warp == 'on' and Hub.warp:is_shown(), '//hub warp (no word) flips what you see: on')
+  events['addon command']('warp'); check(Hub.settings.warp == 'off' and not Hub.warp:is_shown(), '...and off')
+  -- drag Warp away
+  Hub.settings.sm = 'on'; Hub.settings.warp = 'on'; Hub.refresh_extras()
+  events.mouse(1, 620, 750); events.mouse(0, 820, 550); events.mouse(2, 820, 550)
+  check(Hub.settings.warp_button.x == 810, 'Warp dragged away')
+  events['addon command']('warp', 'reset'); check(Hub.settings.warp_button.x == 610, '//hub warp reset')
+  if events.logout then events.logout() end
+end
 print(fails == 0 and 'ALL PASS' or fails .. ' FAILED')

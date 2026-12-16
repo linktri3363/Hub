@@ -29,7 +29,7 @@ Quick start:
 local texts = require('texts')
 local images = require('images')
 
-local ui = {VERSION = '1.4.0'}
+local ui = {VERSION = '1.4.1'}
 
 -- The small launcher buttons (Hub, EB2, SB, Trust, DI...) all use this size
 ui.BUTTON_W, ui.BUTTON_H = 46, 20
@@ -586,6 +586,7 @@ end
 --       set_pos = function(p) settings.ui.button = p end,
 --       enabled = function() return settings.ui.show_button ~= false end,
 --       on_click = function() UI.toggle() end,
+--       on_right = function() ... end,                 -- optional: right-click
 --       save = function() settings:save() end,
 --   }
 --   otb:refresh()                       -- on load/login and after the setting changes (shown only in game)
@@ -615,6 +616,7 @@ function ui.launcher(o)
 	win = ui.window{
 		pos = pos, width = BW, height = BH, title_h = BH,
 		font = function() return 'Consolas', 10 end,
+		on_right = o.on_right and function() o.on_right() end or nil,
 		on_moved = function()
 			local p = pos()
 			if press and math.abs(p.x - press.x) < 3 and math.abs(p.y - press.y) < 3 then

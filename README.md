@@ -8,6 +8,7 @@ A small **Hub** button for Windower 4. Click it to open a list of every addon in
 - Right-click a name to **hide** it. **Show hidden** brings hidden ones back.
 - **GS: reload job** reloads your GearSwap job file (`//gs reload`).
 - Scroll the list with the mouse wheel. Drag the window by its title bar.
+- Hub also gives you two command buttons, **SM** (Silmaril start/stop) and **Warp** (`//warp`), in the same row; see the commands below.
 - Drag the **Hub** button anywhere. Its spot is saved. Drop it next to the EB2, SB, Trust or DI button and it snaps flush beside, above or below it (all of them are the same size).
 
 ## Startup list (init.txt)
@@ -56,6 +57,8 @@ an addon by typing, open the Hub (or click **Refresh**) and it catches up.
 | `//hub lock` / `//hub unlock` | Stop the button from being dragged (a click still opens the Hub) |
 | `//hub button` | Show or hide the button (`//hub` still opens the window). **[Btn]** in the Hub window's title bar does the same |
 | `//hub reset` | Move the button and window back to where they started |
+| `//hub sm [on\|off\|auto\|reset]` | The **SM** button: click sends `//sm start`, click again `//sm stop`; right-click always sends `//sm stop`. `auto` (the default) shows it when Silmaril is in your addons folder |
+| `//hub warp [on\|off\|auto\|reset]` | The **Warp** button: click sends `//warp`. `auto` (the default) shows it when warp or superwarp is in your addons folder |
 | `//hub check` | Re-read what's loaded, and say whether the `lua list` reply could be read and hidden |
 | `//hub save` | Save what's loaded now as your startup list (same as the button, no second click) |
 | `//hub restore` | Undo the last startup save (swaps `init.txt` with `init.txt.bak`) |

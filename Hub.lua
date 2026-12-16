@@ -42,6 +42,12 @@ local defaults = {
 	hidden = 'none',
 	font = 'Consolas',
 	font_size = 10,
+	-- Extra One-Touch Buttons for other people's addons: 'auto' = shown when that addon is in your
+	-- addons folder, 'on' / 'off' = your choice (//hub sm on|off, //hub warp on|off)
+	sm = 'auto',
+	warp = 'auto',
+	sm_button = {x = -9999, y = -9999},     -- -9999 = the starting spot, in the button row
+	warp_button = {x = -9999, y = -9999},
 }
 local settings = config.load(defaults)
 
@@ -612,6 +618,51 @@ end
 --------------------------------------------------------------------------------------------------
 -- Events and commands
 --------------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------------------
+-- SM and Warp: One-Touch Buttons that send commands to other addons (Silmaril, Warp/Superwarp).
+-- SM: click alternates //sm start and //sm stop; right-click always sends //sm stop.
+-- Warp: click sends //warp.
+--------------------------------------------------------------------------------------------------
+local function has_addon(...)
+	for _, name in ipairs({...}) do
+		if windower.dir_exists and windower.dir_exists(ADDONS_DIR .. name) then return true end
+	end
+	return false
+end
+local function extra_on(key, ...)
+	local v = settings[key]
+	if v == 'on' then return true elseif v == 'off' then return false end
+	return has_addon(...)
+end
+
+local sm_running = false
+local sm_otb = ui.launcher{
+	name = 'SM', label = 'SM', default_x = 560,
+	pos = function() return settings.sm_button end,
+	set_pos = function(p) settings.sm_button = p end,
+	enabled = function() return extra_on('sm', 'silmaril', 'Silmaril') end,
+	on_click = function()
+		sm_running = not sm_running
+		windower.send_command(sm_running and 'sm start' or 'sm stop')
+		msg('Silmaril: ' .. (sm_running and 'start' or 'stop') .. (sm_running and ' (click again or right-click to stop)' or ''))
+	end,
+	on_right = function()
+		sm_running = false
+		windower.send_command('sm stop')
+		msg('Silmaril: stop')
+	end,
+	save = save,
+}
+local warp_otb = ui.launcher{
+	name = 'Warp', label = 'Warp', default_x = 610,
+	pos = function() return settings.warp_button end,
+	set_pos = function(p) settings.warp_button = p end,
+	enabled = function() return extra_on('warp', 'warp', 'Warp', 'superwarp') end,
+	on_click = function() windower.send_command('warp') end,
+	save = save,
+}
+local function refresh_extras() sm_otb:refresh(); warp_otb:refresh() end
+
 windower.register_event('mouse', function(kind, x, y, delta, blocked)
 	if blocked then return end
 	if kind == 1 then press_pos = {x = settings.button.x, y = settings.button.y} end
@@ -626,11 +677,13 @@ windower.register_event('mouse', function(kind, x, y, delta, blocked)
 		end
 	end
 	if button:mouse(kind, x, y, delta) then return true end
+	if sm_otb:mouse(kind, x, y, delta) or warp_otb:mouse(kind, x, y, delta) then return true end
 	return win:mouse(kind, x, y, delta)
 end)
 
+
 windower.register_event('load', 'login', function()
-	if windower.ffxi.get_info().logged_in then build_button() end
+	if windower.ffxi.get_info().logged_in then build_button(); refresh_extras() end
 end)
 windower.register_event('logout', function() button:close(); ui.dock.set(DOCK_NAME); UI_close() end)
 windower.register_event('unload', function() ui.dock.set(DOCK_NAME) end)
@@ -649,6 +702,19 @@ windower.register_event('addon command', function(cmd, ...)
 		settings.pos = {x = defaults.pos.x, y = defaults.pos.y}
 		save(); build_button(); win:place()
 		msg('Button and window moved back to their starting spots.')
+	elseif cmd == 'sm' or cmd == 'warp' then
+		local v = (select(1, ...) or ''):lower()
+		local otb = cmd == 'sm' and sm_otb or warp_otb
+		local name = cmd == 'sm' and 'SM' or 'Warp'
+		if v == 'reset' then otb:reset(); msg(name .. ' button moved back to its starting spot.')
+		elseif v == 'on' or v == 'off' or v == 'auto' then
+			settings[cmd] = v; save(); refresh_extras()
+			msg(name .. ' button ' .. (v == 'auto' and 'shown when that addon is installed.' or v .. '.'))
+		else
+			-- no word: flip what you see now
+			settings[cmd] = otb:is_shown() and 'off' or 'on'; save(); refresh_extras()
+			msg(name .. ' button ' .. settings[cmd] .. '.')
+		end
 	elseif cmd == 'check' then
 		refresh_status(true)
 	elseif cmd == 'save' then
@@ -657,6 +723,8 @@ windower.register_event('addon command', function(cmd, ...)
 		restore_init(); if open then build_rows(); render() end
 	else
 		msg('//hub (open/close), //hub lock|unlock, //hub button, //hub reset, //hub check, //hub save, //hub restore')
+		msg('//hub sm [on|off|auto|reset]: the SM button (click: //sm start / stop, right-click: stop)')
+		msg('//hub warp [on|off|auto|reset]: the Warp button (click: //warp)')
 	end
 end)
 
@@ -665,4 +733,4 @@ Hub = {scan = scan, open = UI_open, close = UI_close, rows = function() return r
 	win = win, button = button, build_button = build_button, settings = settings, refresh = refresh_status,
 	act = act, is_open = function() return open end, init = init, read_init = read_init, set_startup = set_startup,
 	move_startup = move_startup, save_loaded = save_loaded, restore = restore_init, INIT = INIT,
-	order_view = function() return order_view end}
+	order_view = function() return order_view end, sm = sm_otb, warp = warp_otb, refresh_extras = refresh_extras}
