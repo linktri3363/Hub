@@ -29,7 +29,7 @@ Quick start:
 local texts = require('texts')
 local images = require('images')
 
-local ui = {VERSION = '1.4.1'}
+local ui = {VERSION = '1.4.2'}
 
 -- The small launcher buttons (Hub, EB2, SB, Trust, DI...) all use this size
 ui.BUTTON_W, ui.BUTTON_H = 46, 20
@@ -599,15 +599,43 @@ function ui.default_button_pos(x)
 	return {x = x or 360, y = math.max(100, (ws.ui_y_res or 1080) - 340)}
 end
 
+-- Where a new button goes: at the end of the row most of your other buttons are in (wherever you've
+-- moved them), or at its default spot if there are no others yet. A full row wraps to a new one below.
+function ui.dock.free_spot(name, default_x)
+	local d = ui.default_button_pos(default_x)
+	local rows = {}
+	for _, b in ipairs(ui.dock.read()) do
+		if b.name ~= name then
+			local r = rows[b.y] or {y = b.y, n = 0, right = -1e9, left = 1e9}
+			r.n, r.right, r.left = r.n + 1, math.max(r.right, b.x + b.w), math.min(r.left, b.x)
+			rows[b.y] = r
+		end
+	end
+	local best
+	for _, r in pairs(rows) do
+		if not best or r.n > best.n or (r.n == best.n and r.y > best.y) then best = r end
+	end
+	if not best then return d end
+	local x, y = best.right + ui.dock.GAP, best.y
+	local ws = windower and windower.get_windower_settings and windower.get_windower_settings() or {}
+	if ws.ui_x_res and x + ui.BUTTON_W > ws.ui_x_res then x, y = best.left, best.y + ui.BUTTON_H + ui.dock.GAP end
+	return {x = x, y = y}
+end
+
 function ui.launcher(o)
 	local L = {o = o, hover = false}
 	local BW, BH = ui.BUTTON_W, ui.BUTTON_H
 	local press
 	local function pos()
 		local p = o.pos and o.pos()
-		if type(p) ~= 'table' or not tonumber(p.x) or p.x < -5000 then
-			p = ui.default_button_pos(o.default_x)
+		local d = ui.default_button_pos(o.default_x)
+		-- no spot yet, or still on its untouched default: join the end of your button row (once)
+		if type(p) ~= 'table' or not tonumber(p.x) or p.x < -5000
+		or (p.x == d.x and p.y == d.y and not p.placed) then
+			p = ui.dock.free_spot(o.name, o.default_x)
+			p.placed = true
 			if o.set_pos then o.set_pos(p) end
+			if o.save then o.save() end
 		end
 		return p
 	end
@@ -625,6 +653,7 @@ function ui.launcher(o)
 				if o.on_click then o.on_click() end
 			else
 				p.x, p.y = ui.dock.snap(o.name, p.x, p.y, BW, BH)
+				p.placed = true
 				win:place()
 				ui.dock.set(o.name, p.x, p.y, BW, BH)
 				save()
@@ -657,8 +686,9 @@ function ui.launcher(o)
 	function L:is_shown() return win:is_open() end
 
 	function L:reset()
-		local p, d = pos(), ui.default_button_pos(o.default_x)
-		p.x, p.y = d.x, d.y
+		-- back to the end of your button row (or the default spot if there's no row)
+		local p, d = pos(), ui.dock.free_spot(o.name, o.default_x)
+		p.x, p.y, p.placed = d.x, d.y, true
 		if win:is_open() then win:place(); ui.dock.set(o.name, p.x, p.y, BW, BH) end
 		save()
 	end

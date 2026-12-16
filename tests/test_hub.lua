@@ -251,17 +251,20 @@ do
   check(Hub.sm:is_shown() and Hub.warp:is_shown(), 'auto: shown when Silmaril / superwarp are installed')
   local sb, wb = Hub.sm.win:get('b'), Hub.warp.win:get('b')
   check(sb.w == 46 and sb.h == 20 and sb.center and sb.label._text:find('SM'), 'SM: 46x20, centered gold label')
-  check(wb.label._text:find('Warp') and Hub.settings.warp_button.x == 610, 'Warp starts at x 610')
-  check(Hub.settings.sm_button.x == 560 and Hub.settings.sm_button.y == 740, 'SM starts at x 560 in the row')
-  check(dock():find('\nSM 560 740 46 20\n') and dock():find('\nWarp 610 740 46 20\n'), 'both in the button dock')
+  -- they join the end of the existing button row (EB2 at 300,400 from the tests above)
+  local smp, wpp = Hub.settings.sm_button, Hub.settings.warp_button
+  check(smp.x == 350 and smp.y == 400, 'SM joins the end of the button row', smp.x .. ',' .. smp.y)
+  check(wb.label._text:find('Warp') and wpp.x == 400 and wpp.y == 400, 'Warp right after it', wpp.x .. ',' .. wpp.y)
+  check(dock():find('\nSM 350 400 46 20\n') and dock():find('\nWarp 400 400 46 20\n'), 'both in the button dock')
   sent = {}
-  local function lclick(x) events.mouse(0, x, 750); events.mouse(1, x, 750); events.mouse(2, x, 750) end
-  lclick(570); check(sent[#sent] == 'sm start', 'SM click: //sm start', sent[#sent])
-  lclick(570); check(sent[#sent] == 'sm stop', 'SM click again: //sm stop')
-  lclick(570); events.mouse(4, 570, 750); events.mouse(5, 570, 750)
+  local SX, WX, Y = smp.x + 10, wpp.x + 10, smp.y + 10
+  local function lclick(x) events.mouse(0, x, Y); events.mouse(1, x, Y); events.mouse(2, x, Y) end
+  lclick(SX); check(sent[#sent] == 'sm start', 'SM click: //sm start', sent[#sent])
+  lclick(SX); check(sent[#sent] == 'sm stop', 'SM click again: //sm stop')
+  lclick(SX); events.mouse(4, SX, Y); events.mouse(5, SX, Y)
   check(sent[#sent] == 'sm stop', 'SM right-click: //sm stop')
-  lclick(570); check(sent[#sent] == 'sm start', 'after a right-click stop, the next click starts again')
-  lclick(620); check(sent[#sent] == 'warp', 'Warp click: //warp')
+  lclick(SX); check(sent[#sent] == 'sm start', 'after a right-click stop, the next click starts again')
+  lclick(WX); check(sent[#sent] == 'warp', 'Warp click: //warp')
   check(not Hub.is_open() or true, 'clicks do not toggle the Hub window')
   events['addon command']('sm', 'off'); check(not Hub.sm:is_shown() and not dock():find('\nSM '), '//hub sm off')
   events['addon command']('sm', 'on'); have = {}; Hub.refresh_extras()
@@ -272,9 +275,11 @@ do
   events['addon command']('warp'); check(Hub.settings.warp == 'off' and not Hub.warp:is_shown(), '...and off')
   -- drag Warp away
   Hub.settings.sm = 'on'; Hub.settings.warp = 'on'; Hub.refresh_extras()
-  events.mouse(1, 620, 750); events.mouse(0, 820, 550); events.mouse(2, 820, 550)
-  check(Hub.settings.warp_button.x == 810, 'Warp dragged away')
-  events['addon command']('warp', 'reset'); check(Hub.settings.warp_button.x == 610, '//hub warp reset')
+  local wx0, wy0 = Hub.settings.warp_button.x, Hub.settings.warp_button.y
+  events.mouse(1, wx0 + 10, wy0 + 10); events.mouse(0, wx0 + 210, wy0 - 190); events.mouse(2, wx0 + 210, wy0 - 190)
+  check(Hub.settings.warp_button.x == wx0 + 200, 'Warp dragged away')
+  events['addon command']('warp', 'reset')
+  check(Hub.settings.warp_button.x == 400 and Hub.settings.warp_button.y == 400, '//hub warp reset: back to the end of the row', Hub.settings.warp_button.x)
   if events.logout then events.logout() end
 end
 print(fails == 0 and 'ALL PASS' or fails .. ' FAILED')
