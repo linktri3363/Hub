@@ -559,16 +559,18 @@ end
 local function toggle() if open then UI_close() else UI_open() end end
 
 --------------------------------------------------------------------------------------------------
--- The "Hub" button: drag to move (unless locked), click to open.
+-- The "Hub" button: drag to move (unless locked), click to open. Same size, font and look as the
+-- EB2, SB, Trust and DI buttons, and snaps to them when dropped nearby (LinkUI's button dock).
 --------------------------------------------------------------------------------------------------
-local BW, BH = 40, 20
+local BW, BH = ui.BUTTON_W, ui.BUTTON_H
+local DOCK_NAME = 'Hub'
 local press_pos
 local button_hover = false   -- mouse over the button (see the mouse event)
 local button
 button = ui.window{
 	pos = function() return settings.button end,
 	width = BW, height = BH,
-	font = function() return settings.font, settings.font_size end,
+	font = function() return 'Consolas', 10 end,
 	title_h = BH,
 	render = function()
 		local b = button:get('b')
@@ -581,6 +583,9 @@ button = ui.window{
 			button:place()
 			toggle()
 		else
+			p.x, p.y = ui.dock.snap(DOCK_NAME, p.x, p.y, BW, BH)
+			button:place()
+			ui.dock.set(DOCK_NAME, p.x, p.y, BW, BH)
 			save()
 		end
 	end,
@@ -588,9 +593,14 @@ button = ui.window{
 
 local function build_button()
 	button:clear()
-	button:add('b', 0, 0, BW, BH, {color = C.bar, text = ui.GOLD .. 'Hub', text_dy = 2,
+	button:add('b', 0, 0, BW, BH, {color = C.bar, text = ui.GOLD .. 'Hub', center = true,
 		on_click = settings.locked and function() toggle() end or nil})
-	if settings.show_button then button:open(); button:apply_visibility() else button:close() end
+	if settings.show_button then
+		button:open(); button:apply_visibility()
+		ui.dock.set(DOCK_NAME, settings.button.x, settings.button.y, BW, BH)
+	else
+		button:close(); ui.dock.set(DOCK_NAME)
+	end
 end
 
 --------------------------------------------------------------------------------------------------
@@ -616,7 +626,8 @@ end)
 windower.register_event('load', 'login', function()
 	if windower.ffxi.get_info().logged_in then build_button() end
 end)
-windower.register_event('logout', function() button:close(); UI_close() end)
+windower.register_event('logout', function() button:close(); ui.dock.set(DOCK_NAME); UI_close() end)
+windower.register_event('unload', function() ui.dock.set(DOCK_NAME) end)
 
 windower.register_event('addon command', function(cmd, ...)
 	cmd = (cmd or ''):lower()

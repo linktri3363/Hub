@@ -8,7 +8,7 @@ A small **Hub** button for Windower 4. Click it to open a list of every addon in
 - Right-click a name to **hide** it. **Show hidden** brings hidden ones back.
 - **GS: reload job** reloads your GearSwap job file (`//gs reload`).
 - Scroll the list with the mouse wheel. Drag the window by its title bar.
-- Drag the **Hub** button anywhere. Its spot is saved.
+- Drag the **Hub** button anywhere. Its spot is saved. Drop it next to the EB2, SB, Trust or DI button and it snaps flush beside, above or below it (all of them are the same size).
 
 ## Startup list (init.txt)
 

@@ -17,7 +17,7 @@ package.preload['config'] = function() return {load = function(d)
   for k, v in pairs(d) do s[k] = type(v) == 'table' and {x = v.x, y = v.y} or v end
   s.save = function() saved = saved + 1 end
   return s end} end
-windower = {windower_path = '/tmp/', register_event = function(...) local a = {...}; local f = a[#a]; for i = 1, #a - 1 do events[a[i]] = f end end,
+windower = {windower_path = '/tmp/', addon_path = DIR .. 'Hub/', register_event = function(...) local a = {...}; local f = a[#a]; for i = 1, #a - 1 do events[a[i]] = f end end,
   send_command = function(c) sent[#sent + 1] = c end, add_to_chat = function(_, m) chat[#chat + 1] = m end,
   get_dir = function(p) local t = {'QT2', 'autoinvite', 'Hub', 'GearSwap', 'libs', 'empty', 'addons.xml'} for k = 1, 25 do t[#t + 1] = 'Addon' .. k end return t end,
   ffxi = {get_info = function() return {logged_in = true} end}}
@@ -191,4 +191,32 @@ check(ri() ~= saved_text and ri('init.txt.bak') == saved_text, 'restore puts bac
 Hub.restore()
 local sb = Hub.win:get('savestart'); sb.on_click(sb)
 check(sb.label._text:find('Click again'), 'Save loaded asks for a second click')
+-- launcher button: shared size, Consolas 10, centered label, LinkUI dock
+do
+  local ui = require('linkui')
+  events['addon command']('unlock')
+  local bb = Hub.button:get('b')
+  check(bb.w == ui.BUTTON_W and bb.h == ui.BUTTON_H, 'button is the shared 46x20 size')
+  check(select(1, Hub.button:font()) == 'Consolas' and select(2, Hub.button:font()) == 10, 'button font Consolas 10')
+  check(bb.center == true, 'label centered')
+  local DOCK = DIR .. 'linkui_buttons.txt'
+  local function dock() local f = io.open(DOCK); if not f then return '' end; local t = f:read('*a'); f:close(); return t end
+  check(dock():find('\nHub %-?%d+ %-?%d+ 46 20\n'), 'registered in the button dock')
+  -- another addon's button sits at 300,400; drop the Hub button just left of it -> snaps flush
+  local f = io.open(DOCK, 'a'); f:write('EB2 300 400 46 20\n'); f:close()
+  Hub.button:close(); events.load()   -- rebuild (re-registers)
+  local p = Hub.settings.button
+  local sx, sy = p.x + 10, p.y + 10
+  local tx, ty = 300 - 46 - 4 + 3, 400 + 5   -- drop 3px right / 5px low of the snap spot
+  events.mouse(1, sx, sy); events.mouse(0, tx + 10, ty + 10); events.mouse(2, tx + 10, ty + 10)
+  check(p.x == 250 and p.y == 400, 'drop near EB2: snaps flush to its left, tops lined up (' .. p.x .. ',' .. p.y .. ')')
+  check(dock():find('\nHub 250 400 46 20\n'), 'new spot written to the dock')
+  events['addon command']('button')
+  check(not dock():find('\nHub '), 'hidden: removed from the dock')
+  events['addon command']('button')
+  check(dock():find('\nHub 250 400'), 'shown again: back in the dock')
+  if events.unload then events.unload() end
+  check(not dock():find('\nHub '), 'unload: removed from the dock')
+end
+
 print(fails == 0 and 'ALL PASS' or fails .. ' FAILED')
