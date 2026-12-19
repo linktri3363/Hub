@@ -282,4 +282,56 @@ do
   check(Hub.settings.warp_button.x == 400 and Hub.settings.warp_button.y == 400, '//hub warp reset: back to the end of the row', Hub.settings.warp_button.x)
   if events.logout then events.logout() end
 end
+-- Controller mode (Select -> Scroll Lock through Steam Input; D-pad = arrows, X = Enter, O = Esc)
+do
+  local K = {sel = 70, up = 200, down = 208, left = 203, right = 205, x = 28, o = 1}
+  local function key(k) local r = events.keyboard(k, true); events.keyboard(k, false); return r end
+  events['load']()
+  Hub.settings.sm = 'on'; Hub.settings.warp = 'on'; Hub.refresh_extras()
+  if Hub.is_open() then Hub.close() end
+  check(events.keyboard(K.x, true) == nil, 'pad off: Enter goes to the game')
+  check(key(K.sel) == true, 'Select key is always kept from the game')
+  check(Hub.pad.on and Hub.pad.where == 'button' and Hub.button:nav_focused() == 'b', 'Select: ring on the Hub button')
+  check(key(K.o) == true and Hub.pad.on and not Hub.is_open(), 'O on the button: stays in pad mode, nothing opens')
+  key(K.right)
+  check(Hub.pad.spot == 2 and Hub.button:nav_focused() == nil, 'right: ring moves to the next button')
+  key(K.left)
+  check(Hub.pad.spot == 1 and Hub.button:nav_focused() == 'b', 'left: back on Hub')
+  check(key(K.x) == true and Hub.is_open() and Hub.pad.where == 'window', 'X opens the Hub and the ring goes into it')
+  local f0 = Hub.win:nav_focused()
+  check(f0 ~= nil, 'something in the window is focused: ' .. tostring(f0))
+  -- walk down to the bottom of the list, then one more: the list scrolls
+  for _ = 1, 30 do key(K.down) end
+  local f = Hub.win:get(Hub.win:nav_focused())
+  check(f and f.data == 18, 'down repeatedly reaches the last visible row', Hub.win:nav_focused())
+  local before = Hub.win:nav_focused()
+  for _ = 1, 15 do key(K.down) end
+  check(Hub.win:nav_focused() == before, 'past the bottom the ring stays on the last row (list scrolls under it)')
+  -- press a Load button through the pad
+  local n = #sent
+  for _ = 1, 3 do key(K.right) end
+  local fid = Hub.win:nav_focused()
+  key(K.x)
+  check(#sent > n or fid:find('pin') or fid:find('auto'), 'X clicks the focused widget (' .. tostring(fid) .. ')')
+  check(Hub.win:nav_focused() ~= nil and Hub.win:is_shown(Hub.win:get(Hub.win:nav_focused())), 'ring is still on a shown widget after the click')
+  -- startup order view: O goes back to all addons first, then closes
+  Hub.win:nav_focus('order'); key(K.x)
+  check(Hub.order_view(), 'X on Startup order opens that view')
+  key(K.o); check(not Hub.order_view() and Hub.is_open(), 'O: back to all addons')
+  key(K.o); check(not Hub.is_open() and Hub.pad.where == 'button' and Hub.button:nav_focused() == 'b', 'O again: window closes, ring back on Hub button')
+  key(K.x); check(Hub.is_open(), 'reopen with X')
+  check(key(K.sel) == true and not Hub.pad.on and Hub.is_open(), 'Select again: controller back to the game, window stays open')
+  check(Hub.win:nav_focused() == nil and Hub.button:nav_focused() == nil, 'no rings left behind')
+  check(events.keyboard(K.down, true) == nil, 'pad off: arrows go to the game again')
+  -- chat open: keys left alone
+  key(K.sel)
+  local gi = windower.ffxi.get_info
+  windower.ffxi.get_info = function() return {logged_in = true, chat_open = true} end
+  check(events.keyboard(K.x, true) == nil, 'typing in chat: Enter is not taken')
+  windower.ffxi.get_info = gi
+  events['addon command']('pad', 'key', 'pause'); check(Hub.settings.pad_key == 197, '//hub pad key pause')
+  check(events.keyboard(70, true) == nil, 'old key no longer switches')
+  key(197); check(not Hub.pad.on, 'new key switches')
+  Hub.settings.pad_key = 70
+end
 print(fails == 0 and 'ALL PASS' or fails .. ' FAILED')

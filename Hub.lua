@@ -13,6 +13,13 @@ Commands (//hub):
   //hub check        re-read what's loaded, and say whether it could read and hide the list
   //hub save         save what's loaded now as your startup list (scripts/init.txt)
   //hub restore      put back init.txt as it was before the last save (swaps with init.txt.bak)
+  //hub pad          turn controller mode on or off (same as the Select button)
+  //hub pad key <k>  which key switches it (default scrolllock); see README for the Steam Input setup
+
+Controller mode (PS5 / any controller, through Steam Input): tap Select and the Hub button lights up
+with a gold ring. X opens it, the D-pad moves the ring, X clicks, O backs out one level (or closes the
+window). Left/right on the buttons moves between Hub, SM and Warp. Tap Select again to give the
+controller back to the game; windows you opened stay open. Only Select switches modes.
 
 Startup list: the "A" box on each row adds or removes that addon's "lua load" line in
 Windower/scripts/init.txt. "Startup order" shows those lines in order with up/down arrows.
@@ -24,7 +31,7 @@ By Linktri @ Asura. MIT License.
 
 _addon.name = 'Hub'
 _addon.author = 'Linktri'
-_addon.version = '0.2.0'
+_addon.version = '0.3.0'
 _addon.commands = {'hub'}
 
 local config = require('config')
@@ -48,6 +55,7 @@ local defaults = {
 	warp = 'auto',
 	sm_button = {x = -9999, y = -9999},     -- -9999 = the starting spot, in the button row
 	warp_button = {x = -9999, y = -9999},
+	pad_key = 70,                           -- the key that turns controller mode on/off (70 = Scroll Lock)
 }
 local settings = config.load(defaults)
 
@@ -371,6 +379,7 @@ local confirm_save = false   -- first click on "Save loaded" asks for a second c
 local function window_h() return (settings.show_help and (Y_HELP + HELP_H) or Y_HELP) + PAD end
 
 local wheel
+local pad_on_nav   -- forward (controller: scroll the list when the ring runs off its top or bottom)
 local win = ui.window{
 	pos = function() return settings.pos end,
 	save = save,
@@ -380,6 +389,7 @@ local win = ui.window{
 	title_h = ROW_H,
 	render = function() render() end,
 	on_wheel = function(x, y, delta) return wheel(x, y, delta) end,
+	on_nav = function(dir, wdg) return pad_on_nav(dir, wdg) end,
 }
 local scroller = ui.scroller{count = function() return #rows end, visible = VISIBLE, step = 3}
 
@@ -663,6 +673,168 @@ local warp_otb = ui.launcher{
 }
 local function refresh_extras() sm_otb:refresh(); warp_otb:refresh() end
 
+--------------------------------------------------------------------------------------------------
+-- Controller mode. Steam Input turns the D-pad into arrow keys, X into Enter and O into Escape while
+-- its "UI Menus" layer is on, and Select turns that layer on/off and presses the switch key (Scroll
+-- Lock by default). The Hub is the only addon that listens, so one press never clicks in two addons.
+--------------------------------------------------------------------------------------------------
+local texts = require('texts')
+local DIK = {up = 200, down = 208, left = 203, right = 205, enter = 28, numenter = 156, esc = 1}
+local KEY_NAMES = {scrolllock = 70, pause = 197, insert = 210, f9 = 67, f10 = 68, f11 = 87, f12 = 88,
+	f13 = 100, f14 = 101, f15 = 102}
+local pad = {on = false, where = 'button', spot = 1, last = nil}
+local marker
+
+local function pad_buttons()
+	-- the launcher buttons the ring can sit on, left to right as they appear on screen
+	local list = {}
+	if button:is_open() then list[#list + 1] = {win = button, go = function() return 'open' end} end
+	if sm_otb and sm_otb:is_shown() then list[#list + 1] = {win = sm_otb.win, go = function() sm_otb.o.on_click() end} end
+	if warp_otb and warp_otb:is_shown() then list[#list + 1] = {win = warp_otb.win, go = function() warp_otb.o.on_click() end} end
+	table.sort(list, function(a, b)
+		local ax, ay = a.win:origin(); local bx, by = b.win:origin()
+		return ay < by - 10 or (math.abs(ay - by) <= 10 and ax < bx)
+	end)
+	return list
+end
+
+local function clear_rings()
+	button:nav_focus(nil)
+	if sm_otb then sm_otb.win:nav_focus(nil) end
+	if warp_otb then warp_otb.win:nav_focus(nil) end
+	if win:nav_focused() then pad.last = win:nav_focused() end
+	win:nav_focus(nil)
+end
+
+local function show_marker()
+	if not marker then
+		marker = texts.new('', {pos = {x = 0, y = 0}, bg = {alpha = 200, red = 16, green = 20, blue = 28},
+			flags = {draggable = false}, padding = 2,
+			text = {font = 'Consolas', size = 9, red = 255, green = 215, blue = 120,
+				stroke = {width = 1, alpha = 160, red = 0, green = 0, blue = 0}}})
+	end
+	if not pad.on then marker:hide(); return end
+	local x, y = settings.button.x, settings.button.y - 18
+	if not button:is_open() then x, y = settings.pos.x, settings.pos.y - 18 end
+	marker:pos(x, math.max(0, y))
+	marker:text('Pad: menus  (Select = game)')
+	marker:show()
+end
+
+local function focus_button(k)
+	local list = pad_buttons()
+	clear_rings()
+	if #list == 0 then pad.where = 'none'; return end
+	pad.spot = math.max(1, math.min(#list, k or pad.spot))
+	pad.where = 'button'
+	list[pad.spot].win:nav_focus('b')
+end
+
+local function focus_window()
+	clear_rings()
+	pad.where = 'window'
+	local w = pad.last and win:get(pad.last)
+	if w and win:nav_focusable(w) then win:nav_focus(pad.last) else win:nav_first() end
+end
+
+local function pad_set(on)
+	if on == pad.on then return end
+	pad.on = on
+	if on then
+		if open then focus_window()
+		elseif button:is_open() then focus_button(1)
+		else UI_open(); focus_window() end
+	else
+		clear_rings()   -- windows you opened stay open
+	end
+	show_marker()
+end
+
+pad_on_nav = function(dir, wdg)
+	if not wdg.data then return false end   -- only the list rows scroll
+	local top = scroller:get()
+	if dir == 'up' and wdg.data == 1 and top > 0 then scroller:set(top - 1); render(); return true end
+	if dir == 'down' and wdg.data == VISIBLE and top + VISIBLE < #rows then scroller:set(top + 1); render(); return true end
+	return false
+end
+
+local function pad_key(dik)
+	-- the window was closed with the mouse (or its X): back to the buttons
+	if pad.where == 'window' and not open then focus_button() end
+	if pad.where == 'none' then
+		if button:is_open() then focus_button(1) else UI_open(); focus_window() end
+		show_marker()
+		return
+	end
+	local dir = (dik == DIK.up and 'up') or (dik == DIK.down and 'down') or (dik == DIK.left and 'left')
+		or (dik == DIK.right and 'right')
+	local press = dik == DIK.enter or dik == DIK.numenter
+	local back = dik == DIK.esc
+
+	if pad.where == 'button' then
+		local list = pad_buttons()
+		if dir == 'left' or dir == 'right' then
+			focus_button(pad.spot + (dir == 'left' and -1 or 1))
+		elseif press and list[pad.spot] then
+			if list[pad.spot].go() == 'open' then
+				if not open then UI_open() end
+				focus_window()
+			end
+		end
+		-- O on the buttons does nothing: only Select leaves controller mode
+	else
+		if dir then win:nav_move(dir)
+		elseif press then
+			win:nav_press()
+			if not open then focus_button() end   -- that press closed the window
+		elseif back then
+			if order_view then
+				order_view = false; read_init(); scroller:set(0); build_rows(); render()
+			else
+				pad.last = win:nav_focused()
+				UI_close()
+				focus_button()
+			end
+		end
+	end
+	show_marker()
+end
+
+windower.register_event('keyboard', function(dik, down, flags, blocked)
+	if blocked then return end
+	if dik == settings.pad_key then
+		if down then pad_set(not pad.on) end
+		return true
+	end
+	if not pad.on then return end
+	if dik ~= DIK.up and dik ~= DIK.down and dik ~= DIK.left and dik ~= DIK.right
+		and dik ~= DIK.enter and dik ~= DIK.numenter and dik ~= DIK.esc then return end
+	local info = windower.ffxi.get_info()
+	if info and info.chat_open then return end   -- typing in chat: leave the keys alone
+	if down then pad_key(dik) end
+	return true   -- the game never sees these while controller mode is on
+end)
+
+local function pad_command(sub, val)
+	sub = (sub or ''):lower()
+	if sub == 'key' then
+		local k = val and (KEY_NAMES[val:lower()] or tonumber(val))
+		if not k then
+			local names = {}
+			for n in pairs(KEY_NAMES) do names[#names + 1] = n end
+			table.sort(names)
+			msg('//hub pad key <' .. table.concat(names, '|') .. '|DIK number>  (now ' .. settings.pad_key .. ')')
+			return
+		end
+		settings.pad_key = k; save()
+		msg('Controller mode now switches with key ' .. tostring(val) .. ' (' .. k .. '). Set Select to press the same key in Steam Input.')
+	elseif sub == 'on' or sub == 'off' then
+		pad_set(sub == 'on'); msg('Controller mode ' .. sub .. '.')
+	else
+		pad_set(not pad.on); msg('Controller mode ' .. (pad.on and 'on: D-pad moves, X clicks, O backs out.' or 'off: controller back to the game.'))
+	end
+end
+
 windower.register_event('mouse', function(kind, x, y, delta, blocked)
 	if blocked then return end
 	if kind == 1 then press_pos = {x = settings.button.x, y = settings.button.y} end
@@ -685,7 +857,7 @@ end)
 windower.register_event('load', 'login', function()
 	if windower.ffxi.get_info().logged_in then build_button(); refresh_extras() end
 end)
-windower.register_event('logout', function() button:close(); ui.dock.set(DOCK_NAME); UI_close() end)
+windower.register_event('logout', function() pad_set(false); button:close(); ui.dock.set(DOCK_NAME); UI_close() end)
 windower.register_event('unload', function() ui.dock.set(DOCK_NAME) end)
 
 windower.register_event('addon command', function(cmd, ...)
@@ -715,6 +887,8 @@ windower.register_event('addon command', function(cmd, ...)
 			settings[cmd] = otb:is_shown() and 'off' or 'on'; save(); refresh_extras()
 			msg(name .. ' button ' .. settings[cmd] .. '.')
 		end
+	elseif cmd == 'pad' then
+		pad_command(...)
 	elseif cmd == 'check' then
 		refresh_status(true)
 	elseif cmd == 'save' then
@@ -725,6 +899,7 @@ windower.register_event('addon command', function(cmd, ...)
 		msg('//hub (open/close), //hub lock|unlock, //hub button, //hub reset, //hub check, //hub save, //hub restore')
 		msg('//hub sm [on|off|auto|reset]: the SM button (click: //sm start / stop, right-click: stop)')
 		msg('//hub warp [on|off|auto|reset]: the Warp button (click: //warp)')
+		msg('//hub pad [on|off|key <k>]: controller mode (normally switched by Select through Steam Input)')
 	end
 end)
 
@@ -733,4 +908,5 @@ Hub = {scan = scan, open = UI_open, close = UI_close, rows = function() return r
 	win = win, button = button, build_button = build_button, settings = settings, refresh = refresh_status,
 	act = act, is_open = function() return open end, init = init, read_init = read_init, set_startup = set_startup,
 	move_startup = move_startup, save_loaded = save_loaded, restore = restore_init, INIT = INIT,
-	order_view = function() return order_view end, sm = sm_otb, warp = warp_otb, refresh_extras = refresh_extras}
+	order_view = function() return order_view end, sm = sm_otb, warp = warp_otb, refresh_extras = refresh_extras,
+	pad = pad, pad_set = pad_set}

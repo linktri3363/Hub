@@ -8,6 +8,7 @@ A small **Hub** button for Windower 4. Click it to open a list of every addon in
 - Right-click a name to **hide** it. **Show hidden** brings hidden ones back.
 - **GS: reload job** reloads your GearSwap job file (`//gs reload`).
 - Scroll the list with the mouse wheel. Drag the window by its title bar.
+- Works with a controller too: see **Controller mode** below.
 - Hub also gives you two command buttons, **SM** (Silmaril start/stop) and **Warp** (`//warp`), in the same row; see the commands below.
 - Drag the **Hub** button anywhere. Its spot is saved. Drop it next to the EB2, SB, Trust or DI button and it snaps flush beside, above or below it (all of them are the same size).
 
@@ -37,6 +38,52 @@ What it changes, and what it doesn't:
 - The Hub never turns off its own line, so the button always comes back.
 - `init.txt` is the same for every character.
 
+## Controller mode (PS5 or any controller)
+
+Run the Hub from your controller, no mouse needed.
+
+| Button | What it does |
+|---|---|
+| **Select** (the small Create button on a PS5 pad) | Turn controller mode on. A gold ring goes around the **Hub** button. Press it again to give the controller back to the game |
+| **D-pad** | Move the ring. On the buttons, left/right moves between **Hub**, **SM** and **Warp**. In the window, it moves between buttons, and the list scrolls when you go past the top or bottom |
+| **X** | Click whatever the ring is on. On the Hub button, it opens the Hub |
+| **O** | Back out one level: **Startup order** goes back to all addons, then the window closes and the ring goes back to the Hub button |
+
+- Only **Select** switches modes. **O** never hands the controller back to the game.
+- While controller mode is on, a small gold **Pad: menus** tag shows above the Hub button.
+- Windows you opened stay open when you go back to the game.
+- If the chat line is open, the Hub leaves your keys alone.
+
+### Setting it up with Steam Input (one time)
+
+Windower addons can't read controller buttons, only keyboard keys. So Steam Input changes a few buttons
+into keys while you are in the menus, and Select tells the Hub when that starts and stops.
+
+1. **Add FFXI to Steam.** In Steam: *Games > Add a Non-Steam Game to My Library*, then pick `Windower.exe`.
+2. **Open its controller layout.** Right-click it in your library: *Manage > Controller layout*.
+   Start from the **Gamepad** template, so every button acts like a normal controller.
+3. **Make a layer.** In the layout, go to *Action Sets*, add an **Action Layer**, and name it `UI Menus`.
+4. **In the `UI Menus` layer**, set only these (leave the rest alone, so they still work as normal):
+   - D-pad up / down / left / right: the **arrow keys**
+   - Cross (**X**): **Enter**
+   - Circle (**O**): **Escape**
+   - Create (**Select**): **Remove Action Layer: UI Menus**, then *Add extra command*: the **Scroll Lock** key
+5. **In the main (default) set**, set Create (**Select**) to: **Add Action Layer: UI Menus**, then
+   *Add extra command*: the **Scroll Lock** key.
+6. **In FFXI's config tool** (*FINAL FANTASY XI Config > Gamepad*), turn on **XInput** so the game reads
+   Steam's controller, then set your buttons the way you like them. Steam shows your pad to the game as an
+   Xbox-style controller, so you may need to redo your button setup once.
+7. **Start FFXI from Steam** (launch the Windower shortcut you added), then load the Hub.
+
+Now Select turns the layer on and presses Scroll Lock (the Hub turns controller mode on). Select again
+turns the layer off and presses Scroll Lock (the Hub turns it off).
+
+**If the two ever get out of step** (for example, you reloaded the Hub while the layer was on), type
+`//hub pad` once to flip just the Hub back in line.
+
+**Another key instead of Scroll Lock:** `//hub pad key pause` (also `insert`, `f9` to `f15`, or a DIK number).
+Use the same key in steps 4 and 5.
+
 ## How it knows what's loaded
 
 When you open the Hub, and again a moment after you load, reload or unload something, it quietly
@@ -59,6 +106,8 @@ an addon by typing, open the Hub (or click **Refresh**) and it catches up.
 | `//hub reset` | Move the button and window back to where they started |
 | `//hub sm [on\|off\|auto\|reset]` | The **SM** button: click sends `//sm start`, click again `//sm stop`; right-click always sends `//sm stop`. `auto` (the default) shows it when Silmaril is in your addons folder |
 | `//hub warp [on\|off\|auto\|reset]` | The **Warp** button: click sends `//warp`. `auto` (the default) shows it when warp or superwarp is in your addons folder |
+| `//hub pad [on\|off]` | Turn controller mode on or off (Select normally does this) |
+| `//hub pad key <k>` | Which key switches controller mode: `scrolllock` (default), `pause`, `insert`, `f9` to `f15`, or a DIK number |
 | `//hub check` | Re-read what's loaded, and say whether the `lua list` reply could be read and hidden |
 | `//hub save` | Save what's loaded now as your startup list (same as the button, no second click) |
 | `//hub restore` | Undo the last startup save (swaps `init.txt` with `init.txt.bak`) |
