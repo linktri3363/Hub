@@ -284,13 +284,21 @@ do
 end
 -- Controller mode (Select -> End through Steam Input; D-pad = arrows, X = Enter, O = Esc)
 do
-  local K = {sel = 207, up = 200, down = 208, left = 203, right = 205, x = 28, o = 1}
-  local function key(k) local r = events.keyboard(k, true); events.keyboard(k, false); return r end
+  local K = {sel = 199, up = 200, down = 208, left = 203, right = 205, x = 28, o = 1}
+  local function key(k)
+    if k == K.sel then   -- Steam presses Ctrl, Shift, Alt and Home together (here Home first, the hardest order)
+      local r = events.keyboard(199, true); events.keyboard(29, true); events.keyboard(42, true)
+      local r2 = events.keyboard(56, true)
+      events.keyboard(199, false); events.keyboard(56, false); events.keyboard(42, false); events.keyboard(29, false)
+      return r == nil and true
+    end
+    local r = events.keyboard(k, true); events.keyboard(k, false); return r end
   events['load']()
   Hub.settings.sm = 'on'; Hub.settings.warp = 'on'; Hub.refresh_extras()
   if Hub.is_open() then Hub.close() end
   check(events.keyboard(K.x, true) == nil, 'pad off: Enter goes to the game')
-  check(key(K.sel) == true, 'Select key is always kept from the game')
+  check(events.keyboard(199, true) == nil and not Hub.pad.on, 'plain Home goes to the game and does not switch'); events.keyboard(199, false)
+  check(key(K.sel) == true, 'Ctrl+Shift+Alt+Home switches, in any order')
   check(Hub.pad.on and Hub.pad.where == 'button' and Hub.button:nav_focused() == 'b', 'Select: ring on the Hub button')
   check(key(K.o) == true and Hub.pad.on and not Hub.is_open(), 'O on the button: stays in pad mode, nothing opens')
   key(K.right)
@@ -329,9 +337,10 @@ do
   windower.ffxi.get_info = function() return {logged_in = true, chat_open = true} end
   check(events.keyboard(K.x, true) == nil, 'typing in chat: Enter is not taken')
   windower.ffxi.get_info = gi
-  events['addon command']('pad', 'key', 'pause'); check(Hub.settings.pad_key == 197, '//hub pad key pause')
-  check(events.keyboard(207, true) == nil, 'old key no longer switches')
-  key(197); check(not Hub.pad.on, 'new key switches')
-  Hub.settings.pad_key = 207
+  events['addon command']('pad', 'key', 'pause', 'none'); check(Hub.settings.pad_key == 197 and Hub.settings.pad_mods == 'none', '//hub pad key pause none')
+  local r = events.keyboard(197, true); events.keyboard(197, false)
+  check(r == true and not Hub.pad.on, 'key alone switches when mods are none')
+  events['addon command']('pad', 'key', 'home', 'ctrl+shift+alt')
+  check(Hub.settings.pad_key == 199 and Hub.settings.pad_mods == 'ctrl+shift+alt', 'back to the combo')
 end
 print(fails == 0 and 'ALL PASS' or fails .. ' FAILED')

@@ -14,7 +14,7 @@ Commands (//hub):
   //hub save         save what's loaded now as your startup list (scripts/init.txt)
   //hub restore      put back init.txt as it was before the last save (swaps with init.txt.bak)
   //hub pad          turn controller mode on or off (same as the Select button)
-  //hub pad key <k>  which key switches it (default end); see README for the Steam Input setup
+  //hub pad key <k>  which key switches it (default ctrl+shift+alt+home); see README for the Steam Input setup
 
 Controller mode (PS5 / any controller, through Steam Input): tap Select and the Hub button lights up
 with a gold ring. X opens it, the D-pad moves the ring, X clicks, O backs out one level (or closes the
@@ -55,7 +55,8 @@ local defaults = {
 	warp = 'auto',
 	sm_button = {x = -9999, y = -9999},     -- -9999 = the starting spot, in the button row
 	warp_button = {x = -9999, y = -9999},
-	pad_key = 207,                          -- the key that turns controller mode on/off (207 = End; F9-F12 are often GearSwap binds)
+	pad_key = 199,                          -- the key that turns controller mode on/off (199 = Home)
+	pad_mods = 'ctrl+shift+alt',            -- held with it, so plain Home still works ('none' = the key alone)
 }
 local settings = config.load(defaults)
 
@@ -800,12 +801,37 @@ local function pad_key(dik)
 	show_marker()
 end
 
-windower.register_event('keyboard', function(dik, down, flags, blocked)
-	if blocked then return end
-	if dik == settings.pad_key then
-		if down then pad_set(not pad.on) end
-		return true
+-- The switch is a combo (Ctrl+Shift+Alt+Home by default). Steam presses all four at once, in no set
+-- order, so it fires as soon as the key and every modifier are down together, once per press.
+local MOD_DIKS = {ctrl = {29, 157}, shift = {42, 54}, alt = {56, 184}}
+local held = {}
+local combo = {key_down = false, fired = false}
+
+local function mods_needed()
+	local list = {}
+	for m in tostring(settings.pad_mods or 'none'):lower():gmatch('%a+') do
+		if MOD_DIKS[m] then list[#list + 1] = m end
 	end
+	return list
+end
+local function mods_held()
+	for _, m in ipairs(mods_needed()) do
+		local d = MOD_DIKS[m]
+		if not (held[d[1]] or held[d[2]]) then return false end
+	end
+	return true
+end
+
+windower.register_event('keyboard', function(dik, down, flags, blocked)
+	held[dik] = down or nil
+	if blocked then return end
+	if dik == settings.pad_key then combo.key_down = down; if not down then combo.fired = false end end
+	if combo.key_down and not combo.fired and mods_held() then
+		combo.fired = true
+		pad_set(not pad.on)
+		if dik == settings.pad_key then return true end
+	end
+	if dik == settings.pad_key and combo.fired then return true end   -- the rest of that press stays out of the game
 	if not pad.on then return end
 	if dik ~= DIK.up and dik ~= DIK.down and dik ~= DIK.left and dik ~= DIK.right
 		and dik ~= DIK.enter and dik ~= DIK.numenter and dik ~= DIK.esc then return end
@@ -815,7 +841,7 @@ windower.register_event('keyboard', function(dik, down, flags, blocked)
 	return true   -- the game never sees these while controller mode is on
 end)
 
-local function pad_command(sub, val)
+local function pad_command(sub, val, ...)
 	sub = (sub or ''):lower()
 	if sub == 'key' then
 		local k = val and (KEY_NAMES[val:lower()] or tonumber(val))
@@ -826,8 +852,17 @@ local function pad_command(sub, val)
 			msg('//hub pad key <' .. table.concat(names, '|') .. '|DIK number>  (now ' .. settings.pad_key .. ')')
 			return
 		end
-		settings.pad_key = k; save()
-		msg('Controller mode now switches with key ' .. tostring(val) .. ' (' .. k .. '). Set Select to press the same key in Steam Input.')
+		settings.pad_key = k
+		local mods_arg = ...
+		if mods_arg then settings.pad_mods = mods_arg:lower() end
+		save()
+		local mods = mods_needed()
+		local name = (#mods > 0 and (table.concat(mods, '+') .. '+') or '') .. tostring(val)
+		msg('Controller mode now switches with ' .. name .. '. Set Select to press the same keys in Steam Input.')
+	elseif sub == 'mods' then
+		settings.pad_mods = (val or 'none'):lower(); save()
+		local mods = mods_needed()
+		msg('Held with the switch key: ' .. (#mods > 0 and table.concat(mods, '+') or 'nothing (the key alone)') .. '.')
 	elseif sub == 'on' or sub == 'off' then
 		pad_set(sub == 'on'); msg('Controller mode ' .. sub .. '.')
 	else

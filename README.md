@@ -68,25 +68,27 @@ into keys while you are in the menus, and Select tells the Hub when that starts 
    - D-pad up / down / left / right: the **arrow keys** (on the **Numpad** tab)
    - Cross (**X**): **Enter** (on the **Keyboard** tab)
    - Circle (**O**): **Esc** (on the **Keyboard** tab)
-   - Create (**Select**): first **Remove Layer: UI Menus** (on the **Action Sets** tab). Then add a second
-     command to the same button: **End** (on the **Numpad** tab). See "Two commands on one button" below.
+   - Create (**Select**): first **Remove Layer: UI Menus** (on the **Action Sets** tab). Then add four more
+     commands to the same button: **Ctrl**, **Shift** and **Alt** (Keyboard tab) and **Home** (Numpad tab).
+     See "More than one command on a button" below.
 5. **In the main (default) set**, set Create (**Select**) to **Add Layer: UI Menus** (Action Sets tab),
-   plus a second command: **End** (Numpad tab).
+   plus **Ctrl**, **Shift**, **Alt** (Keyboard tab) and **Home** (Numpad tab).
 6. **In FFXI's config tool** (*FINAL FANTASY XI Config > Gamepad*), turn on **XInput** so the game reads
    Steam's controller, then set your buttons the way you like them. Steam shows your pad to the game as an
    Xbox-style controller, so you may need to redo your button setup once.
 7. **Start FFXI from Steam** (launch the Windower shortcut you added), then load the Hub.
 
-Now Select turns the layer on and presses End (the Hub turns controller mode on). Select again
-turns the layer off and presses End (the Hub turns it off). The game never sees that End press.
+Now Select turns the layer on and presses Ctrl+Shift+Alt+Home (the Hub turns controller mode on).
+Select again turns the layer off and presses it again (the Hub turns it off). Plain Home on your keyboard still works as normal.
 
-**Two commands on one button:** after you set the first command on Create, go back to the button list.
+**More than one command on a button:** after you set the first command on Create, go back to the button list.
 Next to Create's command there is a small **+** (or open the gear icon next to it and pick
-**Add extra command**). That adds an empty second slot. Click it, go to the **Numpad** tab and pick **End**.
+**Add extra command**). That adds an empty slot. Click it and pick the next key. Repeat until Create has the
+layer command plus Ctrl, Shift, Alt and Home. Steam presses them all together.
 
-**If you already use End for something** (a `bind end` line in `scripts/init.txt` or your GearSwap file),
-pick a different key: `//hub pad key home` (also `pgup`, `pgdn`, `delete`, or a DIK number), and use that key in
-steps 4 and 5. Avoid F9-F12 (GearSwap often binds them) and Insert (opens the Windower console). Steam's key picker has no Scroll Lock or Pause, so stick to keys it shows.
+**A different combo:** `//hub pad key <key> <mods>`, for example `//hub pad key pgup ctrl+alt`, or
+`//hub pad key pgup none` for the key alone. Keys: `home`, `end`, `pgup`, `pgdn`, `delete`, `f9` to `f15`, or a DIK number.
+Avoid Insert (opens the Windower console). Steam's key picker has no Scroll Lock or Pause.
 
 **If the two ever get out of step** (for example, you reloaded the Hub while the layer was on), type
 `//hub pad` once to flip just the Hub back in line.
@@ -114,7 +116,7 @@ an addon by typing, open the Hub (or click **Refresh**) and it catches up.
 | `//hub sm [on\|off\|auto\|reset]` | The **SM** button: click sends `//sm start`, click again `//sm stop`; right-click always sends `//sm stop`. `auto` (the default) shows it when Silmaril is in your addons folder |
 | `//hub warp [on\|off\|auto\|reset]` | The **Warp** button: click sends `//warp`. `auto` (the default) shows it when warp or superwarp is in your addons folder |
 | `//hub pad [on\|off]` | Turn controller mode on or off (Select normally does this) |
-| `//hub pad key <k>` | Which key switches controller mode: `end` (default), `home`, `pgup`, `pgdn`, `delete`, `f9` to `f15`, or a DIK number |
+| `//hub pad key <k> [mods]` | Which keys switch controller mode: default `home` with `ctrl+shift+alt`. Keys: `home`, `end`, `pgup`, `pgdn`, `delete`, `f9` to `f15`, or a DIK number |
 | `//hub check` | Re-read what's loaded, and say whether the `lua list` reply could be read and hidden |
 | `//hub save` | Save what's loaded now as your startup list (same as the button, no second click) |
 | `//hub restore` | Undo the last startup save (swaps `init.txt` with `init.txt.bak`) |
