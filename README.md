@@ -58,6 +58,24 @@ Run the Hub from your controller, no mouse needed.
   in the Windower console, or leave it alone for 60 seconds and it turns itself off
   (`pad_idle` in the Hub's settings file; 0 = never). Unloading the Hub or logging out also turns it off.
 
+### Quick setup: use the shared Steam layout
+
+Linktri shared his Steam layout, so you can skip building one yourself.
+
+1. **Add FFXI to Steam.** In Steam: *Games > Add a Non-Steam Game to My Library*, then pick `Windower.exe`.
+   Keep the shortcut's name as **Windower** (Steam uses the name to find shared layouts).
+2. Right-click **Windower** in your library: *Manage > Controller layout*.
+3. Click your current layout, then **Community Layouts**, and pick
+   **FFXI -LinkUI Hub Addon Controller Interface**. Apply it.
+4. In FFXI's config tool (*FINAL FANTASY XI Config > Gamepad*), turn on **XInput**, then set your buttons.
+5. Start FFXI by launching **Windower from Steam**, and load the Hub.
+6. If you used an older Hub before, type `//hub pad key home ctrl+shift+alt` once.
+
+Press **Select** in game: the gold ring and controller icon show up. Press it again to go back to the game.
+
+Can't find the layout? Steam doesn't always list community layouts for non-Steam games. Build it yourself
+with the steps below; it takes about 10 minutes.
+
 ### Setting it up with Steam Input (one time)
 
 Windower addons can't read controller buttons, only keyboard keys. So Steam Input changes a few buttons
