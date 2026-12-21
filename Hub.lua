@@ -14,7 +14,7 @@ Commands (//hub):
   //hub save         save what's loaded now as your startup list (scripts/init.txt)
   //hub restore      put back init.txt as it was before the last save (swaps with init.txt.bak)
   //hub pad          turn controller mode on or off (same as the Select button)
-  //hub pad key <k>  which key switches it (default f12); see README for the Steam Input setup
+  //hub pad key <k>  which key switches it (default end); see README for the Steam Input setup
 
 Controller mode (PS5 / any controller, through Steam Input): tap Select and the Hub button lights up
 with a gold ring. X opens it, the D-pad moves the ring, X clicks, O backs out one level (or closes the
@@ -55,7 +55,7 @@ local defaults = {
 	warp = 'auto',
 	sm_button = {x = -9999, y = -9999},     -- -9999 = the starting spot, in the button row
 	warp_button = {x = -9999, y = -9999},
-	pad_key = 88,                           -- the key that turns controller mode on/off (88 = F12; Steam Input can't send Scroll Lock)
+	pad_key = 207,                          -- the key that turns controller mode on/off (207 = End; F9-F12 are often GearSwap binds)
 }
 local settings = config.load(defaults)
 
@@ -675,12 +675,12 @@ local function refresh_extras() sm_otb:refresh(); warp_otb:refresh() end
 
 --------------------------------------------------------------------------------------------------
 -- Controller mode. Steam Input turns the D-pad into arrow keys, X into Enter and O into Escape while
--- its "UI Menus" layer is on, and Select turns that layer on/off and presses the switch key (F12
+-- its "UI Menus" layer is on, and Select turns that layer on/off and presses the switch key (End
 -- by default). The Hub is the only addon that listens, so one press never clicks in two addons.
 --------------------------------------------------------------------------------------------------
 local texts = require('texts')
 local DIK = {up = 200, down = 208, left = 203, right = 205, enter = 28, numenter = 156, esc = 1}
-local KEY_NAMES = {scrolllock = 70, pause = 197, insert = 210, f9 = 67, f10 = 68, f11 = 87, f12 = 88,
+local KEY_NAMES = {['end'] = 207, home = 199, pgup = 201, pgdn = 209, delete = 211, scrolllock = 70, pause = 197, insert = 210, f9 = 67, f10 = 68, f11 = 87, f12 = 88,
 	f13 = 100, f14 = 101, f15 = 102}
 local pad = {on = false, where = 'button', spot = 1, last = nil}
 local marker

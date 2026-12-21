@@ -282,9 +282,9 @@ do
   check(Hub.settings.warp_button.x == 400 and Hub.settings.warp_button.y == 400, '//hub warp reset: back to the end of the row', Hub.settings.warp_button.x)
   if events.logout then events.logout() end
 end
--- Controller mode (Select -> F12 through Steam Input; D-pad = arrows, X = Enter, O = Esc)
+-- Controller mode (Select -> End through Steam Input; D-pad = arrows, X = Enter, O = Esc)
 do
-  local K = {sel = 88, up = 200, down = 208, left = 203, right = 205, x = 28, o = 1}
+  local K = {sel = 207, up = 200, down = 208, left = 203, right = 205, x = 28, o = 1}
   local function key(k) local r = events.keyboard(k, true); events.keyboard(k, false); return r end
   events['load']()
   Hub.settings.sm = 'on'; Hub.settings.warp = 'on'; Hub.refresh_extras()
@@ -330,8 +330,8 @@ do
   check(events.keyboard(K.x, true) == nil, 'typing in chat: Enter is not taken')
   windower.ffxi.get_info = gi
   events['addon command']('pad', 'key', 'pause'); check(Hub.settings.pad_key == 197, '//hub pad key pause')
-  check(events.keyboard(88, true) == nil, 'old key no longer switches')
+  check(events.keyboard(207, true) == nil, 'old key no longer switches')
   key(197); check(not Hub.pad.on, 'new key switches')
-  Hub.settings.pad_key = 88
+  Hub.settings.pad_key = 207
 end
 print(fails == 0 and 'ALL PASS' or fails .. ' FAILED')
