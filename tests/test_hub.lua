@@ -300,6 +300,7 @@ do
   check(events.keyboard(199, true) == nil and not Hub.pad.on, 'plain Home goes to the game and does not switch'); events.keyboard(199, false)
   check(key(K.sel) == true, 'Ctrl+Shift+Alt+Home switches, in any order')
   check(Hub.pad.on and Hub.pad.where == 'button' and Hub.button:nav_focused() == 'b', 'Select: ring on the Hub button')
+  check(sent[#sent] == 'keyboard_blockinput 1', 'controller mode on: keyboard blocked from the game')
   check(key(K.o) == true and Hub.pad.on and not Hub.is_open(), 'O on the button: stays in pad mode, nothing opens')
   key(K.right)
   check(Hub.pad.spot == 2 and Hub.button:nav_focused() == nil, 'right: ring moves to the next button')
@@ -330,6 +331,7 @@ do
   key(K.x); check(Hub.is_open(), 'reopen with X')
   check(key(K.sel) == true and not Hub.pad.on and Hub.is_open(), 'Select again: controller back to the game, window stays open')
   check(Hub.win:nav_focused() == nil and Hub.button:nav_focused() == nil, 'no rings left behind')
+  check(sent[#sent] == 'keyboard_blockinput 0', 'controller mode off: keyboard back to the game')
   check(events.keyboard(K.down, true) == nil, 'pad off: arrows go to the game again')
   -- chat open: keys left alone
   key(K.sel)
@@ -337,9 +339,22 @@ do
   windower.ffxi.get_info = function() return {logged_in = true, chat_open = true} end
   check(events.keyboard(K.x, true) == nil, 'typing in chat: Enter is not taken')
   windower.ffxi.get_info = gi
+
+  -- safety exits
+  if Hub.pad.on then key(K.sel) end
+  key(K.sel); check(Hub.pad.on, 'on again')
+  Hub.pad.touched = os.time() - 61; events.prerender()
+  check(not Hub.pad.on and sent[#sent] == 'keyboard_blockinput 0', 'idle 60 s: turns itself off and unblocks the keyboard')
+  key(K.sel)
+  local mk
+  for _, o in ipairs(OBJECTS) do if o.kind == 'text' and o._text:find('Pad: menus') then mk = o end end
+  check(mk and events.mouse(1, mk._pos[1] + 5, mk._pos[2] + 5) == true and not Hub.pad.on, 'clicking the gold tag turns it off')
+  key(K.sel); events.unload(); check(sent[#sent] == 'keyboard_blockinput 0', 'unloading the Hub unblocks the keyboard')
+  events.logout(); check(not Hub.pad.on, 'logout turns it off')
   events['addon command']('pad', 'key', 'pause', 'none'); check(Hub.settings.pad_key == 197 and Hub.settings.pad_mods == 'none', '//hub pad key pause none')
   local r = events.keyboard(197, true); events.keyboard(197, false)
-  check(r == true and not Hub.pad.on, 'key alone switches when mods are none')
+  check(r == true and Hub.pad.on, 'key alone switches when mods are none')
+  Hub.pad_set(false)
   events['addon command']('pad', 'key', 'home', 'ctrl+shift+alt')
   check(Hub.settings.pad_key == 199 and Hub.settings.pad_mods == 'ctrl+shift+alt', 'back to the combo')
 end

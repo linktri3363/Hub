@@ -56,7 +56,8 @@ local defaults = {
 	sm_button = {x = -9999, y = -9999},     -- -9999 = the starting spot, in the button row
 	warp_button = {x = -9999, y = -9999},
 	pad_key = 199,                          -- the key that turns controller mode on/off (199 = Home)
-	pad_mods = 'ctrl+shift+alt',            -- held with it, so plain Home still works ('none' = the key alone)
+	pad_mods = 'ctrl+shift+alt',
+	pad_idle = 60,                          -- controller mode turns itself off after this many seconds untouched (0 = never)            -- held with it, so plain Home still works ('none' = the key alone)
 }
 local settings = config.load(defaults)
 
@@ -718,7 +719,7 @@ local function show_marker()
 	local x, y = settings.button.x, settings.button.y - 18
 	if not button:is_open() then x, y = settings.pos.x, settings.pos.y - 18 end
 	marker:pos(x, math.max(0, y))
-	marker:text('Pad: menus  (Select = game)')
+	marker:text('Pad: menus  (Select = game, click to exit)')
 	marker:show()
 end
 
@@ -738,9 +739,15 @@ local function focus_window()
 	if w and win:nav_focusable(w) then win:nav_focus(pad.last) else win:nav_first() end
 end
 
+-- Windower can't stop one key from reaching the game (returning true from the keyboard event
+-- doesn't block it), so while controller mode is on the Hub turns off keyboard input to the game
+-- with keyboard_blockinput. Safety exits: the switch combo, //hub pad, clicking the gold tag, logout,
+-- unloading the Hub, and pad_idle seconds with no menu key pressed.
 local function pad_set(on)
 	if on == pad.on then return end
 	pad.on = on
+	pad.touched = os.time()
+	windower.send_command('keyboard_blockinput ' .. (on and '1' or '0'))
 	if on then
 		if open then focus_window()
 		elseif button:is_open() then focus_button(1)
@@ -837,8 +844,8 @@ windower.register_event('keyboard', function(dik, down, flags, blocked)
 		and dik ~= DIK.enter and dik ~= DIK.numenter and dik ~= DIK.esc then return end
 	local info = windower.ffxi.get_info()
 	if info and info.chat_open then return end   -- typing in chat: leave the keys alone
-	if down then pad_key(dik) end
-	return true   -- the game never sees these while controller mode is on
+	if down then pad.touched = os.time(); pad_key(dik) end
+	return true
 end)
 
 local function pad_command(sub, val, ...)
@@ -870,7 +877,21 @@ local function pad_command(sub, val, ...)
 	end
 end
 
+windower.register_event('prerender', function()
+	if not pad.on then return end
+	local idle = tonumber(settings.pad_idle) or 60
+	if idle > 0 and os.time() - (pad.touched or os.time()) >= idle then
+		pad_set(false)
+		msg('Controller mode turned itself off (nothing pressed for ' .. idle .. ' seconds). Keyboard is back to the game.')
+	end
+end)
+
 windower.register_event('mouse', function(kind, x, y, delta, blocked)
+	-- clicking the gold "Pad: menus" tag leaves controller mode (a way out that never needs the keyboard)
+	if pad.on and marker and kind == 1 and marker:hover(x, y) then
+		pad_set(false); msg('Controller mode off.')
+		return true
+	end
 	if blocked then return end
 	if kind == 1 then press_pos = {x = settings.button.x, y = settings.button.y} end
 	-- Hover highlight. LinkUI only tracks hover over widgets with a click action, and the unlocked
@@ -893,7 +914,10 @@ windower.register_event('load', 'login', function()
 	if windower.ffxi.get_info().logged_in then build_button(); refresh_extras() end
 end)
 windower.register_event('logout', function() pad_set(false); button:close(); ui.dock.set(DOCK_NAME); UI_close() end)
-windower.register_event('unload', function() ui.dock.set(DOCK_NAME) end)
+windower.register_event('unload', function()
+	if pad.on then windower.send_command('keyboard_blockinput 0') end
+	ui.dock.set(DOCK_NAME)
+end)
 
 windower.register_event('addon command', function(cmd, ...)
 	cmd = (cmd or ''):lower()

@@ -52,7 +52,11 @@ Run the Hub from your controller, no mouse needed.
 - Only **Select** switches modes. **O** never hands the controller back to the game.
 - While controller mode is on, a small gold **Pad: menus** tag shows above the Hub button.
 - Windows you opened stay open when you go back to the game.
-- If the chat line is open, the Hub leaves your keys alone.
+- While controller mode is on, **your keyboard doesn't reach the game** (the Hub turns on Windower's
+  `keyboard_blockinput`). That is what stops the D-pad from also turning the camera. Your mouse still works.
+- Ways out, any of them: press **Select** again, click the gold **Pad: menus** tag, type `//hub pad`
+  in the Windower console, or leave it alone for 60 seconds and it turns itself off
+  (`pad_idle` in the Hub's settings file; 0 = never). Unloading the Hub or logging out also turns it off.
 
 ### Setting it up with Steam Input (one time)
 
@@ -115,7 +119,7 @@ an addon by typing, open the Hub (or click **Refresh**) and it catches up.
 | `//hub reset` | Move the button and window back to where they started |
 | `//hub sm [on\|off\|auto\|reset]` | The **SM** button: click sends `//sm start`, click again `//sm stop`; right-click always sends `//sm stop`. `auto` (the default) shows it when Silmaril is in your addons folder |
 | `//hub warp [on\|off\|auto\|reset]` | The **Warp** button: click sends `//warp`. `auto` (the default) shows it when warp or superwarp is in your addons folder |
-| `//hub pad [on\|off]` | Turn controller mode on or off (Select normally does this) |
+| `//hub pad [on\|off]` | Turn controller mode on or off (Select normally does this). While it's on, keyboard input to the game is blocked |
 | `//hub pad key <k> [mods]` | Which keys switch controller mode: default `home` with `ctrl+shift+alt`. Keys: `home`, `end`, `pgup`, `pgdn`, `delete`, `f9` to `f15`, or a DIK number |
 | `//hub check` | Re-read what's loaded, and say whether the `lua list` reply could be read and hidden |
 | `//hub save` | Save what's loaded now as your startup list (same as the button, no second click) |
