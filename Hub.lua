@@ -17,7 +17,7 @@ Commands (//hub):
   //hub pad key <k>  which key switches it (default ctrl+shift+alt+home); see README for the Steam Input setup
 
 Controller mode (PS5 / any controller, through Steam Input): tap Select and the Hub button lights up
-with a gold ring. X opens it, the D-pad moves the ring, X clicks, O backs out one level (or closes the
+with a gold ring and a small controller icon appears beside it (click the icon to leave). X opens it, the D-pad moves the ring, X clicks, O backs out one level (or closes the
 window). Left/right on the buttons moves between Hub, SM and Warp. Tap Select again to give the
 controller back to the game; windows you opened stay open. Only Select switches modes.
 
@@ -680,7 +680,6 @@ local function refresh_extras() sm_otb:refresh(); warp_otb:refresh() end
 -- its "UI Menus" layer is on, and Select turns that layer on/off and presses the switch key (End
 -- by default). The Hub is the only addon that listens, so one press never clicks in two addons.
 --------------------------------------------------------------------------------------------------
-local texts = require('texts')
 local DIK = {up = 200, down = 208, left = 203, right = 205, enter = 28, numenter = 156, esc = 1}
 local KEY_NAMES = {['end'] = 207, home = 199, pgup = 201, pgdn = 209, delete = 211, scrolllock = 70, pause = 197, insert = 210, f9 = 67, f10 = 68, f11 = 87, f12 = 88,
 	f13 = 100, f14 = 101, f15 = 102}
@@ -708,18 +707,26 @@ local function clear_rings()
 	win:nav_focus(nil)
 end
 
+-- A small gold controller icon shows while controller mode is on: left of the Hub button (or above it
+-- if there's no room), or above the Hub window when the button is hidden. Click it to leave controller mode.
+local images = require('images')
+local ICON_W, ICON_H = 30, 20
 local function show_marker()
 	if not marker then
-		marker = texts.new('', {pos = {x = 0, y = 0}, bg = {alpha = 200, red = 16, green = 20, blue = 28},
-			flags = {draggable = false}, padding = 2,
-			text = {font = 'Consolas', size = 9, red = 255, green = 215, blue = 120,
-				stroke = {width = 1, alpha = 160, red = 0, green = 0, blue = 0}}})
+		marker = images.new({pos = {x = 0, y = 0}, size = {width = ICON_W, height = ICON_H}, draggable = false,
+			color = {alpha = 255, red = 255, green = 255, blue = 255},
+			texture = {path = windower.addon_path .. 'icons/pad.png', fit = false}})
 	end
 	if not pad.on then marker:hide(); return end
-	local x, y = settings.button.x, settings.button.y - 18
-	if not button:is_open() then x, y = settings.pos.x, settings.pos.y - 18 end
-	marker:pos(x, math.max(0, y))
-	marker:text('Pad: menus  (Select = game, click to exit)')
+	local x, y
+	if button:is_open() then
+		local bx, by = settings.button.x, settings.button.y
+		if bx >= ICON_W + 4 then x, y = bx - ICON_W - 4, by
+		else x, y = bx, by - ICON_H - 4 end
+	else
+		x, y = settings.pos.x, settings.pos.y - ICON_H - 4
+	end
+	marker:pos(math.max(0, x), math.max(0, y))
 	marker:show()
 end
 
@@ -741,7 +748,7 @@ end
 
 -- Windower can't stop one key from reaching the game (returning true from the keyboard event
 -- doesn't block it), so while controller mode is on the Hub turns off keyboard input to the game
--- with keyboard_blockinput. Safety exits: the switch combo, //hub pad, clicking the gold tag, logout,
+-- with keyboard_blockinput. Safety exits: the switch combo, //hub pad, clicking the controller icon, logout,
 -- unloading the Hub, and pad_idle seconds with no menu key pressed.
 local function pad_set(on)
 	if on == pad.on then return end
@@ -887,7 +894,7 @@ windower.register_event('prerender', function()
 end)
 
 windower.register_event('mouse', function(kind, x, y, delta, blocked)
-	-- clicking the gold "Pad: menus" tag leaves controller mode (a way out that never needs the keyboard)
+	-- clicking the gold controller icon leaves controller mode (a way out that never needs the keyboard)
 	if pad.on and marker and kind == 1 and marker:hover(x, y) then
 		pad_set(false); msg('Controller mode off.')
 		return true

@@ -347,8 +347,9 @@ do
   check(not Hub.pad.on and sent[#sent] == 'keyboard_blockinput 0', 'idle 60 s: turns itself off and unblocks the keyboard')
   key(K.sel)
   local mk
-  for _, o in ipairs(OBJECTS) do if o.kind == 'text' and o._text:find('Pad: menus') then mk = o end end
-  check(mk and events.mouse(1, mk._pos[1] + 5, mk._pos[2] + 5) == true and not Hub.pad.on, 'clicking the gold tag turns it off')
+  for _, o in ipairs(OBJECTS) do if o.kind == 'image' and o._shown and o._size and o._size[1] == 30 and o._size[2] == 20 then mk = o end end
+  if not mk then for _, o in ipairs(OBJECTS) do if o.kind == 'image' and o._shown and o._pos[1] == Hub.settings.button.x - 34 then mk = o end end end
+  check(mk and events.mouse(1, mk._pos[1] + 5, mk._pos[2] + 5) == true and not Hub.pad.on, 'clicking the controller icon turns it off')
   key(K.sel); events.unload(); check(sent[#sent] == 'keyboard_blockinput 0', 'unloading the Hub unblocks the keyboard')
   events.logout(); check(not Hub.pad.on, 'logout turns it off')
   events['addon command']('pad', 'key', 'pause', 'none'); check(Hub.settings.pad_key == 197 and Hub.settings.pad_mods == 'none', '//hub pad key pause none')

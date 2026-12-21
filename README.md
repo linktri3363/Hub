@@ -50,11 +50,11 @@ Run the Hub from your controller, no mouse needed.
 | **O** | Back out one level: **Startup order** goes back to all addons, then the window closes and the ring goes back to the Hub button |
 
 - Only **Select** switches modes. **O** never hands the controller back to the game.
-- While controller mode is on, a small gold **Pad: menus** tag shows above the Hub button.
+- While controller mode is on, a small gold **controller icon** shows next to the Hub button.
 - Windows you opened stay open when you go back to the game.
 - While controller mode is on, **your keyboard doesn't reach the game** (the Hub turns on Windower's
   `keyboard_blockinput`). That is what stops the D-pad from also turning the camera. Your mouse still works.
-- Ways out, any of them: press **Select** again, click the gold **Pad: menus** tag, type `//hub pad`
+- Ways out, any of them: press **Select** again, click the gold **controller icon**, type `//hub pad`
   in the Windower console, or leave it alone for 60 seconds and it turns itself off
   (`pad_idle` in the Hub's settings file; 0 = never). Unloading the Hub or logging out also turns it off.
 
